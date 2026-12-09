@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commitment tuning：不用标注推理过程训推理模型 · Google 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>不用标注推理过程，也能训出推理模型：commitment tuning</h1>
+<p class="sub">Google Research《Commitment tuning: Training reasoning models without annotated rationales》深度解读 · 作者 Chu-Cheng Lin、Eugene Ie（Google Cloud）· 原文发表于 2026-12-04 · <a href="https://www.research.google/blog/commitment-tuning-training-reasoning-models-without-annotated-rationales/">原文链接</a></p>
+
+<div class="note"><p><strong>一句话：</strong>SFT 和 RLVR 不是两种方法，而是同一条损失函数轴的两个端点，中间由一个叫 commitment 的参数 q（0–1）连接；把 q 设在中间档，模型只靠问答对就能单阶段学会推理，不需要人标注的推理过程——冷启动逃得掉，20% 错标签也只掉至多 3%。</p></div>
+
+<h2>问题：两阶段配方的前提是「有干净的推理轨迹」</h2>
+<p>后训练推理模型的标准配方是两阶段：先用标注好的推理轨迹做 SFT（或蒸馏、精心设计 prompt）教模型按格式一步步推理，再用可验证奖励的强化学习（RLVR）提准确率。作者指出这条配方留了三个没回答的问题：为什么没有 SFT 热身 RLVR 就卡住？SFT 到底给了 RL 给不了的什么？为什么顺序必须是这个、不能反过来？</p>
+<p>更实际的麻烦是前提：<strong>干净的推理轨迹得先存在。</strong>轨迹 elicitation 不出来时，SFT 无从下手；模型一开始几乎从不答对时，RLVR 单独上也学不动；轨迹或答案有噪声时，SFT 又会把噪声学进去。后训练往文本之外走——机器人路点、agent 在 App 里的点击序列、化学反应的键变化序列——这些「轨迹」往往不是自然语言，标注成本高甚至无法标注。</p>
+
+<h2>机制：一条轴，两个端点</h2>
+<p>作者提出 J<sub>Q</sub> 损失家族，基于 Tsallis q-对数（此前用于抗噪分类的交叉熵改造），由单个参数 commitment q∈[0,1] 索引：</p>
+<ul>
+<li><strong>q = 0：RLVR。</strong>精确匹配监督下，模型答对概率即期望准确率，最大化它就是可验证奖励的 RL。</li>
+<li><strong>q = 1：极大似然。</strong>目标是正确答案的对数似然、推理轨迹作为隐变量被边缘化；用标注轨迹做 SFT，最大化的是这个目标的一个下界（轨迹被钉死为标注，而非自由）。</li>
+</ul>
+<p>关键洞察：<strong>轴上每一点的梯度方向相同，q 只改一个逐样本的缩放因子</strong>——按模型当前答对概率的 −q 次幂放大梯度。模型越不可能答对的题，梯度被放得越大。全局学习率做不到这件事，因为它把所有样本的步子一起放大；这是逐题的。</p>
+<p>作者给了一个类比：commitment 是训练版的推理温度。采样时温度决定模型多「认」自己的分布；训练时 commitment 决定每次更新被监督信号拽多狠——包括与当前预测相矛盾的信号。q 高，拽得狠，冷启动逃得快；q 低，拽得轻，抗噪。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>q = 0 · RLVR</b>抗噪，但冷启动逃不掉</div>
+    <div class="arrow">—</div>
+    <div class="node teal"><b>中间档（如 0.75）</b>逃得掉冷启动，又不吃噪声</div>
+    <div class="arrow">—</div>
+    <div class="node warnb"><b>q = 1 · 似然/SFT</b>逃得最快，但把噪声也学进去</div>
+  </div>
+  <p class="cap">SFT 与 RLVR 是同一条 commitment 轴的两端（原文框架）</p>
+</div>
+
+<h2>顺带解释了：为什么 SFT 必须在 RL 前面</h2>
+<p>两端逃离冷启动（模型几乎从不答对的状态）的速度差是数量级的：高 commitment 的逃逸时间只随初始答对概率对数增长，但会精确拟合训练信号、错误照单全收；低 commitment 的有界损失会过滤掉被污染的监督，却让逃逸时间至少按初始答对概率的倒数增长——冷模型几乎不动。</p>
+<p>所以标准顺序不是惯例，是被这条轴逼出来的：SFT（高 q）先把模型抬出冷启动，RLVR（低 q）后上，它的抗噪只有在模型已经「离地」后才有用。反过来跑，q=0 阶段逃不掉，随后 q=1 阶段又暴露在噪声记忆里。</p>
+
+<h2>算法 GARL：单阶段、只要问答对</h2>
+<p>既然是一条轴，从高到低的跳变就不是唯一走法：<strong>一个中间档 q 可以同时保留足够的梯度放大逃冷启动、又保持抗噪</strong>，而且不需要标注轨迹——逐样本放大干了原来 SFT 干的冷启动活。由此得到算法 GARL（Gradient-Amplified RL）：从模型自身采样推理轨迹，用逐样本因子放大 RL 梯度，只用输入-输出对单阶段训练。</p>
+<p>两个端点的自洽性：q=1 时 GARL 等价于在模型自己采样的轨迹上做 SFT、按轨迹导向正确答案的可能性加权——对一道答对概率约 10<sup>−9</sup> 的题（作者在无任务 prompt 的 Qwen 3 0.6B 上测到的量级），q=1 的梯度放大相对 RL 约为十亿倍；q=0 时 GARL 退化为已有的 VeriFree 算法。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>问答对</b>无标注轨迹、无任务 prompt</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>模型自采样轨迹</b>自己生成推理过程</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>逐题梯度放大</b>越答不对的题拽得越狠（q 控制）</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>单阶段更新</b>逃冷启动 + 抗噪</div>
+  </div>
+  <p class="cap">GARL 流程（按原文机制整理）</p>
+</div>
+
+<h2>证据一：相变式阈值，不是渐变</h2>
+<p>冷启动训练（只有问答对、无 prompt、无轨迹）下，普通 RLVR 用 GRPO 在三个模型、三个基准（FinQA、HotPotQA、MuSiQue）上<strong>全部零准确率、从未离地</strong>。GARL 则表现出尖锐阈值：</p>
+<table>
+<tr><th>模型</th><th>逃离冷启动的 q 阈值（原文报告）</th></tr>
+<tr><td>Qwen 3 0.6B</td><td>q ≤ 0.5 与 GRPO 同命运；q ≥ 0.75 三个基准全逃出</td></tr>
+<tr><td>Qwen 3 8B</td><td>阈值升到 q = 0.85</td></tr>
+<tr><td>Gemma 4 E4B</td><td>FinQA、HotPotQA 为 q = 0.5，MuSiQue 为 q = 0.75</td></tr>
+</table>
+<p>阈值而非渐变，与理论预测一致：固定训练预算下，逃逸时间随 q 减小急剧增长，低于临界 q 就永远逃不出。评估用留出测试题的 pass@1、pass@16 与 majority vote @16 三个指标。注意阈值随模型与任务变（0.5–0.85），q 不是免调参数。</p>
+
+<h2>证据二：抗噪的不对称</h2>
+<p>理论还预测镜像结论：低 q 逃得慢，正因为有界损失拒绝追逐低概率目标——而错标样本在模型眼里就是又一个低概率目标，同样会被拒绝；高 q 逃得快靠的是「说什么信什么」，污染也会照学。作者在 FinQA 上直接污染监督验证：20% 训练样本的答案换成另一道题的答案，Qwen 3 0.6B 从冷启动分别以 q=1 与 q=0.75 训练，与各自干净数据版本对比：</p>
+<ul>
+<li><strong>q = 1：</strong>pass@1 相对下降 29%（21.9 → 15.6），pass@16 降 12%，majority vote 降 19%。</li>
+<li><strong>q = 0.75：</strong>同样 20% 污染，任一指标相对损失至多 3%。</li>
+</ul>
+<p>两组证据把轴从两头夹住：在这个规模上 q=1 逃得掉但吃噪声，q ≤ 0.5 根本逃不掉，q=0.75 两头都占。</p>
+
+<div class="diagram">
+  <div class="cols">
+    <div class="col"><b>冷启动（GRPO 对照）</b><span>普通 RLVR 三模型三基准全零；GARL 过阈值（0.5–0.85，随模型/任务）即逃出</span></div>
+    <div class="col"><b>20% 错标签（FinQA，0.6B）</b><span>q=1：pass@1 相对 −29%；q=0.75：各指标至多 −3%</span></div>
+    <div class="col"><b>对强基线（prompt+奖励塑形 GRPO）</b><span>GARL majority vote @16 全胜：0.6B +1.5~2.0、8B +3.7~6.9、E4B +2.8~29.7 个点</span></div>
+  </div>
+  <p class="cap">三组数字均为原文报告，样本条件见正文</p>
+</div>
+
+<h2>证据三：对「加了辅助」的 GRPO 也不落下风</h2>
+<p>GARL 不需要靠先验知识的冷启动补救（prompting、reward shaping）。即便对上两者都加的 GRPO，q 在验证集上选好后，GARL 在每个模型、每个基准的 majority vote @16 与 pass@16 上都更高——尽管 GRPO 直接在评估所用的奖励上训练。majority vote 领先幅度：Qwen 3 0.6B 为 +1.5 到 +2.0 个点，Qwen 3 8B 为 +3.7 到 +6.9，Gemma 4 E4B 为 +2.8 到 +29.7；pass@16 领先更大（+3.6 到 +43.6）。跨度很大，说明收益强依赖模型与任务，不能只记上限。</p>
+
+<h2>局限</h2>
+<ul>
+<li>实验只有文本问答、三个模型配置（Qwen 3 0.6B/8B、Gemma 4 E4B）；机器人、跨模态控制、科学任务是作者的设计目标，不是已验证结果。</li>
+<li>q 阈值随模型规模与任务漂移（0.5–0.85），且对比中 q 用验证集选——实际部署要付调参成本，选错档位是「逃不掉」而非「差一点」。</li>
+<li>抗噪证据来自单一设置：FinQA、0.6B、20% 答案替换式污染；真实噪声（部分正确、系统性偏差）未测。</li>
+<li>博客是研究摘要，完整方法与统计细节在所链接的论文中；数字均为作者自报。</li>
+</ul>
+
+<h2>和我的工作连接</h2>
+<p>这篇表面是后训练理论，对做 CI 门禁与 agent skill 验证的人有三处直接映射：</p>
+<ul>
+<li><strong>「只有结果、没有轨迹」正是门禁数据的常态。</strong>构建过没过、测试红没红是问答对；agent 当时为什么这么改，往往没有干净轨迹。commitment tuning 的启示是：结果级监督不必然弱，关键在逐样本权重——把学习信号往「当前系统最容易判错/做错的样本」上放大，而不是平均用力。这与门禁里对 flaky、边界样本加权回归是同一思路。</li>
+<li><strong>q 是一根「信监督信号多狠」的旋钮，门禁里也有。</strong>历史判定标签里混着误判（概率性失败被记成阻塞、配置没生效却全绿）。q=1 式全信会把噪声学成规则，q 太低又学不动新模式。设计 agent 反馈回路时，显式决定这根旋钮的位置、并用污染实验测它，比默认全信历史标签稳健。</li>
+<li><strong>阈值型失败要按相变来排查。</strong>低于临界 q 不是效果差，是零。skill 验证里类似：样本量、信号强度低于某个临界点时，结论不是「略差」而是「完全没测出来」。遇到零信号，先查是不是在阈值以下（放大因子、样本覆盖、判定灵敏度），再怀疑方法本身。</li>
+</ul>
+<p>另外它解释了 SFT→RL 顺序的必然性，这对设计 agent 训练/调优流水线是可迁移的判断框架：先用强监督抬离冷启动，再用抗噪的弱信号精修；反序的失败模式文中写得很具体。</p>
+
+<footer><a href="./">← 回到大厂技术文章列表</a> · <a href="../daily/">个人主页</a> · 解读日期 2026-12-09，基于原文结构与数据，数字均为原文报告口径。</footer>
+</main>
+</body>
+</html>
