@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>构建常驻型 Agent · Anthropic 全文翻译</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.sleep{border-color:#8a8a8a;background:#f0f0f0}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .tree{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.9;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;overflow-x:auto;white-space:pre}
+  .tree .hl{color:var(--teal);font-weight:700}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid5{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<h1>构建常驻型 Agent</h1>
+<p class="sub">Anthropic《Building always-on agents》全文翻译 · 作者 William Hu · 原文发表于 2026-11-13 · <a href="https://claude.com/resources/articles/building-always-on-agents">原文链接</a></p>
+
+<p>过去几个月，我们看到常驻型 agent（always-on agents）又火了起来。</p>
+<p>常驻型 agent 是有状态、会主动行动的：它们跨会话管理上下文，并在没有直接监督的情况下采取行动。底层上，它们和其他 agent 运行的是同一个核心循环。不同之处在于周围的架构——由一组原语构成，控制着 agent 何时醒来、两次运行之间保留什么、以及它的工作如何抵达用户。</p>
+<p>这次回潮很大程度上源于最近的模型进步，让常驻型 agent 变得更实用了。首先，最新的模型判断力更好：它们更可靠地理解用户意图、知道何时该来打扰。其次，智能正在变便宜，长时程任务受益最大。例如，在一个长时程编码基准上，Opus 5.5 每个已解决任务的成本比 Opus 5 低 78%，而典型工作负载只低 40%。</p>
+<p>客户开始问我们，如何把这种体验集成进自己的产品。有些公司想让现有的 agent 更主动，另一些则想从零开始构建。</p>
+<p>这篇文章拆解常驻型 agent 背后的原语，并演示它们如何组合在一起。</p>
+
+<h2>常驻型 agent 背后的循环</h2>
+<p>常驻型 agent 并不是真的“一直开着”。这只是对用户体验的描述。</p>
+<p>实际上，agent 大部分时间都在睡觉，周期性醒来工作。每一段工作叫一个 <strong>run（运行）</strong>：agent 收到一个事件，完成任务，然后保存这次发生了什么。一个 run 在一个 <strong>session（会话）</strong> 中工作，会话就是消息和工具调用的记录。run 结束后，agent 回去睡觉，循环无限重复。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node sleep"><b>😴 睡眠</b>大部分时间<br>不消耗 token</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>事件到达</b>消息 / webhook / 定时器</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>会话启动</b>新建或恢复已有会话</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>Agent 循环运行</b>推理 + 工具调用</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>写回状态</b>更新记忆与进度</div>
+    <div class="arrow">→</div>
+    <div class="node sleep"><b>😴 回去睡觉</b>等待下一个事件</div>
+  </div>
+  <p class="cap">图 1：常驻型 agent 的时间线——漫长的睡眠被短暂的 run 打断，每个 run 只有四步</p>
+</div>
+
+<h2>核心原语</h2>
+<p>常驻型 agent 的周围架构有五个核心原语：事件收件箱、定时器、记忆、权限和发件箱。</p>
+
+<div class="diagram">
+  <div class="grid5">
+    <div class="prim"><b>📥 事件收件箱</b><span>所有触发都先排队</span></div>
+    <div class="prim"><b>⏱ 定时器</b><span>跟进与日程，让 agent 主动</span></div>
+    <div class="prim"><b>🧠 记忆</b><span>跨 run 的连续性</span></div>
+    <div class="prim"><b>🔐 权限</b><span>无人值守下的风险最高点</span></div>
+    <div class="prim"><b>📤 发件箱</b><span>消息如何抵达用户</span></div>
+  </div>
+  <p class="cap">图 2：五个原语——agent 循环本身不变，变的是它周围的架构</p>
+</div>
+
+<h3>事件收件箱</h3>
+<p>大多数 AI agent 只有在用户发消息时才运行。相比之下，常驻型 agent 可以被多种事件触发，包括 webhook、定时任务和后台作业。</p>
+<p>一个诱人的做法是让每个事件源直接调用 agent，但这有几种失败模式。例如，两个事件同时到达可能启动相互竞争的 run，一次崩溃可能让一个事件彻底丢失。</p>
+<p>这就是事件收件箱的用武之地。每个事件源不再直接调用 agent，而是把事件发送到一个收件箱，由一个 worker 取走它。</p>
+<p>最简单的版本有三个组件：</p>
+<ul>
+  <li>一个持久的事件列表，通常是一张数据库表；</li>
+  <li>一个处理器，通常是一个 HTTP 端点，把事件写入列表；</li>
+  <li>一个 worker，通常是一个后台服务，从列表中读取。</li>
+</ul>
+<p>收件箱应该跟踪每个事件的状态，事件可以根据来源的唯一标识符去重。关系型数据库很适合做收件箱，每个事件以新行追加。我们建议从每个用户一个收件箱开始，如果需要更多并行度再进一步拆分。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>事件源</b>用户消息<br>webhook · 定时任务<br>后台作业</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>处理器</b>HTTP 端点<br>快速确认写入</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>收件箱</b>数据库表<br>跟踪状态 · 去重</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>Worker</b>后台服务<br>取走事件启动 run</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>标记完成</b>run 结束后<br>事件置为 done</div>
+  </div>
+  <p class="cap">图 3：事件收件箱——事件先落库，再由 worker 取走，而不是直接调用 agent</p>
+</div>
+
+<p>新事件到达时，处理器把它写入收件箱并唤醒 worker。worker 读取待处理的内容并启动一个 run。继续此前工作的事件（比如用户的回复）恢复已有会话，其他事件则开启新会话。</p>
+<p>然后，worker 把事件交给 agent 循环，等待 run 完成，并把相应的事件标记为已完成。实现细节可能很棘手，这里是一些最佳实践：</p>
+<ul>
+  <li><strong>处理器应该快速确认事件</strong>。有些来源（比如 webhook 提供方）会把响应慢当作失败。处理器可以做轻量检查，但更深的验证（比如检查提示注入）应该在 run 中进行。</li>
+  <li><strong>收件箱应该是事实来源</strong>。worker 被唤醒时，应该先从收件箱拉取最新事件。这样一来，如果 worker 在 run 中途死掉，一个新的 worker 可以接手同一事件并重试。</li>
+  <li><strong>一个收件箱同时只能有一个活跃 worker</strong>。这样可以防止两个 run 重复工作或互相覆盖。run 中途出现新事件时，你可以把它推到下一个 run、并入当前 run，或者中断并重启。</li>
+  <li><strong>worker 应该把待处理事件批量合并</strong>。例如，用户连续发了几条消息，worker 可以把它们合并成一次 run，这样 agent 只需回复一次。</li>
+</ul>
+
+<h3>定时器</h3>
+<p>定时器与事件收件箱一起，让常驻型 agent 变得主动。定时器通常分为两类：<strong>跟进（follow-ups）</strong> 或 <strong>日程（schedules）</strong>。跟进是 agent 给自己设定的截止时间，比如去查看有没有回复。日程则是按已知节奏发生的重复任务，比如一份每日简报。</p>
+<p>定时器存放在自己独立的持久存储中，通常是另一张数据库表，与收件箱分开。收件箱只应保存已准备好被处理的事件。跟进和日程可以共享类似的 schema，但日程还需要跟踪它的重复周期。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>Run 设定时器</b>跟进：自己设的截止时间<br>日程：用户设的重复任务</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>定时器表</b>独立的数据库表<br>跟踪到期与重复周期</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>调度器轮询</b>固定间隔扫描<br>到期 → 更新 → 入队</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>事件收件箱</b>到期事件进入收件箱<br>唤醒 worker 启动 run</div>
+  </div>
+  <p class="cap">图 4：定时器——定时器本身不启动 run，调度器把到期的定时器变成收件箱事件</p>
+</div>
+
+<p>定时器本身不会启动 run。相反，一个调度器（通常是后台服务）以固定间隔轮询存储，把到期的内容触发出来。每次轮询时，调度器：</p>
+<ol>
+  <li>扫描存储，找到到期的定时器。</li>
+  <li>根据类别更新每个定时器：
+    <ol>
+      <li>跟进应标记为已完成。</li>
+      <li>日程应把到期时间更新到下一次出现。</li>
+    </ol>
+  </li>
+  <li>向收件箱添加一个事件并唤醒 worker。</li>
+</ol>
+<p>对于调度器，你可以自己构建服务，也可以使用持久执行引擎。</p>
+
+<h3>记忆</h3>
+<p>常驻型 agent 跨越许多不连续的 run 工作，依靠记忆保持连续性。</p>
+<p>和事件收件箱、定时器类似，记忆也应该有自己的存储。在我们的产品中，比如 Claude Code 的自动记忆和 Messages API 的记忆工具，这是以一个文件目录实现的。对于常驻型 agent，这些目录应该映射到持久存储（通常是数据库或对象存储），这样记忆才能比 worker 活得更久。</p>
+<p>经验法则是，记忆只应保存 agent 无法再次查到的东西。如果某样东西已经存在于另一个系统（比如 issue 跟踪器）中，你应该保存一个指针，而不是内容。以下是常驻型 agent 应该存储的记忆类型：</p>
+<ul>
+  <li><strong>用户指令</strong>：用户关于 agent 行为的任何指令都应保存在自己的文件里，在每次 run 开始时加载。用户不会总在场引导 agent，所以指令必须在 run 之间延续。</li>
+  <li><strong>用户笔记</strong>：agent 应该保存它学到的关于用户的信息，比如他们的角色、偏好或给出的任何纠正。可以从一个文件开始，随着笔记增多再拆成几个小文件。后一种情况下，每次 run 开始时只加载索引，agent 需要更多细节时再把单个文件拉进上下文。</li>
+  <li><strong>过往消息</strong>：agent 应该记录它已经告诉过用户什么，这样就不会重复。可以把它存在每次 run 开始时加载的单独文件里，或者让 worker 加载 agent 与用户最近的几条消息。</li>
+  <li><strong>任务进度</strong>：对于每个进行中的任务，agent 应该保留一份进度文件，记录已完成和待完成的内容。这样任何新的 run 都可以读取该文件并从上次中断的地方继续。和用户笔记类似，每次 run 开始时只加载索引，agent 需要更多细节时再把单个文件拉进上下文。</li>
+</ul>
+
+<div class="diagram">
+<div class="tree"><span class="hl">每次 run 开始时加载：</span>
+memory/
+├── instructions.md      用户指令：agent 该如何行事
+├── index.md             索引：笔记与进度的目录
+└── reported.md          已告诉过用户什么
+
+<span class="hl">需要时再按需读取：</span>
+├── notes/               用户笔记：角色、偏好、纠正
+│   ├── preferences.md
+│   └── corrections.md
+└── progress/            任务进度：已做 / 待做
+    ├── task-a.md
+    └── task-b.md
+
+<span class="hl">run 期间：</span>agent 持续写入记忆；做梦（dreaming）定期回顾会话，替换过时条目、发现跨 run 的模式。</div>
+  <p class="cap">图 5：记忆的目录结构——只加载索引与核心文件，细节按需拉取</p>
+</div>
+
+<p>以上描述的都是在 run 期间保存的记忆。你还可以加入“做梦”（dreaming），即回顾过去的会话来整理记忆。做梦可以替换过时的条目，并发现只有跨多次 run 才能显现的模式。如果你想了解更多，我们关于 agent 记忆的文章有更详细的介绍。</p>
+
+<h4>在上下文窗口之内</h4>
+<p>在做任何工作之前，agent 会加载系统提示、工具定义和记忆文件。这部分初始上下文“开销”包含在每次 run 中，所以我们建议保持它精简，并使用提示缓存来降低成本。</p>
+<p>新会话开始时只有这部分上下文开销和触发 run 的事件。已有会话则会带回此前 run 的消息和工具调用。</p>
+<p>如果会话变得太长，你可以压缩较早的消息，或者开启一个新会话。两种方式都会丢失细节，所以任何需要持久化的东西都应该在过程中保存到记忆里。</p>
+
+<div class="diagram">
+  <div class="cols">
+    <div class="col"><b>新会话</b><span>只有固定开销（系统提示 + 工具定义 + 记忆）与触发事件，上下文最轻。</span></div>
+    <div class="col"><b>已有会话</b><span>带回此前 run 的全部消息与工具调用，上下文随 run 增长，直到压缩把旧记录变成摘要。</span></div>
+  </div>
+  <p class="cap">图 6：上下文随时间的变化——固定开销每 run 都有，会话记录只在已有会话中累积</p>
+</div>
+
+<h3>权限</h3>
+<p>权限是常驻型 agent 风险最大的地方。一个 run <strong>持有用户的访问权限</strong>，并且按设计在无人值守的情况下运行。对于每次工具调用，agent 需要决定是自行继续、阻止，还是等待批准。</p>
+<p>权限的组件与其他 agent 相同：</p>
+<ul>
+  <li><strong>凭证存储</strong>：常驻型 agent 经常需要用户的敏感凭证（比如密码或访问令牌）才能发挥作用。推荐的模式是 agent 环境之外的一个代理，在转发之前把凭证注入出站请求。agent 发送不带凭证的请求，代理在转发前注入真实凭证。</li>
+  <li><strong>自动模式</strong>：常驻型 agent 应该能在没有持续用户输入的情况下工作。我们已经在 Claude Code 中用自动模式解决过这个问题的某个版本。自动模式用分类器审查高风险操作并阻止被识别为危险的操作，让 Claude 找到更安全的做法。不过，最重要的决策仍然需要用户审查。</li>
+  <li><strong>延迟工具调用</strong>：在 Claude Code 中，一个 hook 可以延迟工具调用并等待用户的额外输入。同样的模式也适用于常驻型 agent——它们可能在采取某些行动之前需要澄清或批准。调用被延迟时，run 结束，会话在调用中途被保存。请求会展示给用户（例如通过用 MCP Apps 构建的交互卡片），他们的回答会作为收件箱中的一个事件返回。该事件启动一个新的 run，带着用户的输入恢复保存的会话。在延迟调用等待响应期间，worker 可以处理其他事件，所以 agent 不会被阻塞。</li>
+</ul>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>Agent 发起工具调用</b>需要凭证或高风险操作</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>三道关卡</b>① 代理注入凭证<br>② 分类器拦截危险操作<br>③ 延迟调用等用户批准</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>用户回答</b>作为收件箱事件返回<br>新 run 恢复会话继续执行</div>
+  </div>
+  <p class="cap">图 7：权限——凭证不出 agent 环境之外由代理注入；拿不准的操作先停下，等用户回答</p>
+</div>
+
+<h3>发件箱</h3>
+<p>大多数 AI agent 的回应是边生成边流式传输给用户的，所以用户可以跟着 Claude 的推理、工具调用和答案一步步看。</p>
+<p>常驻型 agent 则不同，它们的大部分工作在后台完成。用户得到的是结果和少量细节，而不是完整的逐步分解。</p>
+<p>一个 run 可以用三种方式结束：</p>
+<ul>
+  <li>agent 向发件箱发送一条消息，</li>
+  <li>agent 决定不需要发送任何内容，或者</li>
+  <li>agent 使用延迟工具调用来请求许可或额外输入。</li>
+</ul>
+<p>大多数常驻型 agent 靠一个直接把消息发给用户的“发送”工具就能应付。只有当你想控制 agent 消息的节奏，或让 agent 能从错误中恢复时，才需要一个正式的发件箱。</p>
+<p>发件箱是一张独立的待发消息表，类似于事件收件箱。还有一个分发器（通常是后台服务），类似于 worker。分发器读取待发消息，决定发送哪些，并把它们发给用户。来自延迟工具调用的请求既可以通过发件箱，也可以直接显示在界面中。</p>
+<p>除了投递，调整 agent 发送消息的数量也很重要。发太多会变成噪音，发太少又会漏掉用户需要知道的事。我们建议通过构建评估（evals）来找到合适的平衡。实践中，最好让 agent 一开始安静一些，然后随着时间逐渐赢得更多用户的注意力。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>Run 结束</b>三种结局：<br>发消息 / 不发 / 延迟调用</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>发件箱</b>待发消息表<br>按节奏排队</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>分发器</b>后台服务<br>决定发哪些、怎么发</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>用户</b>只看到结果<br>与少量细节</div>
+  </div>
+  <p class="cap">图 8：发件箱——先安静，再慢慢赢得更多注意力；用评估找到合适的消息量</p>
+</div>
+
+<h2>这一切如何组合在一起</h2>
+<p>下面是五个原语在自定义构建中的组合方式：</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>📥 收件箱</b>事件进入</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>⏱ 定时器</b>到期也变成事件</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>🧠 + 🔐</b>读记忆取基线<br>在权限内行动</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>更新记忆</b>写回学到的东西</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>📤 发件箱</b>分发器递送消息</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>用户回复</b>回到收件箱<br>循环继续</div>
+  </div>
+  <p class="cap">图 9：完整循环——每次 run 都很短暂，但循环无限持续，这正是 agent 感觉上“一直在线”的原因</p>
+</div>
+
+<p>每次 run 都从收件箱中的一个事件开始，无论是用户消息、webhook 还是定时器。worker 取走事件后，会在新会话或已有会话中启动一个 run 并唤醒 agent。agent 读取记忆获得基线，在权限范围内采取行动，然后用学到的任何新东西更新记忆。run 完成后，agent 向发件箱推送一行记录，分发器把消息递送给用户。</p>
+<p>这些共同构成一个循环。一个 run 可以设置一个定时器，在稍后再次唤醒 agent；当用户回复消息时，他们的回答会作为收件箱中的一个事件返回。每次 run 都很短暂，但循环无限持续下去——这正是 agent 感觉上“一直在线”的原因。</p>
+
+<div class="note">
+<p><strong>给你的一个对照：</strong>这篇文章的五个原语，几乎就是你每天用的这套每日推送系统的工作方式——定时任务是定时器，每天的推荐先写进日志再由夜间任务读取是记忆，推送前需要你批准是延迟工具调用，而发件箱就是我每天发给你的这些消息。Anthropic 把这套做法写成了通用架构。</p>
+</div>
+
+<footer>
+<p><strong>致谢：</strong>作者 William Hu，特别感谢 Rodrigo Olivares 和 Michael Segner 的贡献。</p>
+<p>原文：<a href="https://claude.com/resources/articles/building-always-on-agents">Building always-on agents · Claude by Anthropic</a>（2026-11-13）· 本页为中文翻译，图表为译者按原文内容绘制的示意图。</p>
+<p><a href="../daily/">← 回到个人主页</a></p>
+</footer>
+</main>
+</body>
+</html>
