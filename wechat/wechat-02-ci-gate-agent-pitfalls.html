@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我把 CI 门禁交给 Agent 判阻塞问题，踩了三个坑 · york</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--green:#07c160;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:19px;margin:30px 0 10px;padding-left:10px;border-left:4px solid var(--green)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .summary{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:0 8px 8px 0;padding:14px 18px;margin:0 0 24px}
+  .summary b{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+  .summary p{margin:0}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+  em{color:var(--muted);font-size:14px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>我把 CI 门禁交给 Agent 判阻塞问题，踩了三个坑</h1>
+<p class="sub">公众号文章 · AI agent 工程实战 · 第 2 篇 · 2026-12-13</p>
+<div class="summary"><b>摘要</b><p>把 CI 门禁的阻塞判定交给 agent 后，我踩了三个坑：把「没找到关联」当无关、用重跑变绿代替关联分析、结论没有证据链。结合 Cloudflare 多 agent 代码审查案例，讲清确定性代码、agent 与人该怎么分工。</p></div>
+
+<p>我做 CI 构建门禁，核心问题只有一个：这次构建失败，到底是当次变更引入的阻塞问题，还是和变更无关的概率性问题？</p>
+<p>前者必须拦，放行等于把问题带进主线；后者可以放行，但要留痕、进 flaky 清单。近两年我把这一步交给 agent 辅助判断——读日志、看变更文件、分析失败与变更的关联性。效率确实上去了，但三个坑也一个个露出来。它们都不是模型不够聪明，而是我最初把「判断」这件事想得太简单。</p>
+<p>这周看到一个案例，和我的体感高度重合：Cloudflare 把 AI 代码审查放到了每个 merge request 上，多个 specialist agent 分看安全、性能、代码质量，再由 coordinator 汇总，可以批准、也可以阻塞合并。据 Enterprise AI Case Studies 2026 年 12 月 8 日更新的案例汇总（数据来自 Cloudflare 工程博客），上线头 30 天它跑了 131,246 次审查、覆盖 48,095 个 merge request。我最在意的不是数字，而是它把哪些事交给了模型、哪些事坚决没交。这正是我踩的三个坑。</p>
+<h2>坑一：把「没找到关联」当成「没有关联」</h2>
+<p>这是最危险的一个。</p>
+<p>agent 分析完失败日志，给出结论：「与本次变更无关，概率性问题，建议放行。」听起来很合理，追问一句「证据呢」，常常发现它的依据只是：变更文件和失败用例看起来不在同一模块，日志里没有出现变更相关的关键字。</p>
+<p>没找到关联证据，不等于证明了无关。变更的影响链路经常是间接的：改了一个配置、一个超时参数、一个接口的语义，失败却出现在几层之外的用例里，日志里不会写着「这是你刚才那次变更导致的」。我之前就碰到过测试全绿、但配置根本没生效的情况——表面证据和真实状态完全脱节。</p>
+<p>所以现在我的规则是反过来的：判阻塞，只需要一条成立的关联链路；判概率性放行，却要拿出「为什么无关」的正面证据——失败在变更前是否出现过、同类失败的历史分布、失败点与变更的调用链距离。拿不出，就不是「概率性」，而是「未判定」，未判定不能默认放行。</p>
+<h2>坑二：用重跑变绿，代替关联性分析</h2>
+<p>第二个坑更隐蔽，因为它看起来像在解决问题。</p>
+<p>构建红了，重跑一次，绿了，于是结论顺理成章：flaky，放行。agent 也很爱给这个建议，因为它符合直觉——偶发失败嘛。</p>
+<p>问题在于，重跑变绿只能证明「这次没复现」，证明不了「和变更无关」。有些阻塞问题本身就是概率性触发的：竞态、时序依赖、资源临界状态，变更把触发概率从 1% 抬到 20%，重跑几次总会绿一次。如果每次都靠重跑放行，等于把一个被变更放大的问题，系统性地洗成 flaky。</p>
+<p>更糟的是，重跑会销毁证据。第一次失败的日志、环境状态、失败用例集合，是关联性分析最宝贵的材料；一重跑，现场就没了，后面再想查，只能靠猜。</p>
+<p>我的改法是把顺序钉死：先采集、后重跑。失败发生时，确定性代码先把日志、变更 diff、失败用例、环境版本打包存档，agent 基于这份存档做关联分析；重跑是分析的输入之一（比如看复现率），不是分析的替代品。判 flaky 也要有门槛：历史上有同类失败记录、且与变更无关联链路，才进 flaky 清单；只有「重跑绿了」一条，不够。</p>
+<h2>坑三：结论没有证据链，门禁变成黑盒</h2>
+<p>前两个坑是判错，第三个坑是判对了也没人信。</p>
+<p>agent 给出「阻塞」或「放行」，如果附带的只是一段流畅的自然语言解释，开发者很快就会开始质疑：凭什么拦我？上次类似的失败不是放行了吗？解释写得越流畅，越像事后编的理由。门禁一旦被当成黑盒，绕过它就成了团队的本能——找人手动放行、拆分提交、甚至改门禁规则本身。那时候，判断准不准已经不重要了，门禁的权威先没了。</p>
+<p>Cloudflare 案例里有几个设计，我觉得正是冲着这个问题去的（来源同上，Enterprise AI Case Studies，2026-12-08）：一是确定性代码先行——风险分级、diff 过滤、超时重试都由普通软件做，模型只负责需要语义理解的部分；二是阻塞权有明确来源——只有状态为 enforced 的 MUST 级标准被违反时才阻塞合并，SHOULD 级只提醒；三是留了 break glass 通道——人工可以强制批准，比如赶 hotfix 时，头 30 天用了 288 次、占 merge request 的 0.6%，用得少，但存在本身让系统可被信任。</p>
+<p>翻译成我自己的门禁语言，就是三条：</p>
+<ol>
+<li><strong>证据链结构化。</strong> 每次判定输出的不只是结论，还包括：失败用例、关联链路（或无关的正面证据）、历史同类失败、复现情况。开发者点开就能复核，而不是读一篇小作文。</li>
+<li><strong>阻塞规则写在前面。</strong> 什么条件触发阻塞、什么条件允许放行、什么情况算未判定，先写成规则，agent 在规则内填证据，不临场发明标准。</li>
+<li><strong>人工覆盖留痕。</strong> 可以 override，但必须记录谁、为什么。覆盖率本身就是门禁健康度的指标：覆盖频繁，说明规则或判定有问题，该修的是门禁，不是开发者。</li>
+</ol>
+<h2>我现在的分工</h2>
+<p>三个坑踩完，我对 agent 在门禁里的位置有了更清楚的划分：</p>
+<ul>
+<li><strong>确定性代码</strong>负责采集证据、执行规则、记录轨迹——这些事要求每次结果一致，模型不适合。</li>
+<li><strong>agent</strong> 负责读日志、找关联链路、把证据组织成人能复核的形式——这些事需要语义理解，规则写不出来。</li>
+<li><strong>人</strong>负责定规则、处理未判定、行使 break glass——阻塞与放行的最终责任，不能外包给一个概率模型。</li>
+</ul>
+<p>说到底，门禁判的从来不是「这次失败像不像 flaky」，而是「我们有没有足够证据，把这个变更放进主线」。agent 帮我把找证据的速度提了上去，但证据标准本身，一寸都不能让。</p>
+<p>如果你也在做 CI 门禁或 agent 验证，我想找几位同行对一下：你们判「概率性放行」时，要求 agent 拿出什么样的证据？评论区聊聊，我把大家的做法整理进下一篇。</p>
+<hr />
+<p><em>来源：Enterprise AI Case Studies《Cloudflare puts AI code review on every merge request》（2026-12-08 更新，数据引自 Cloudflare 工程博客）；Cloudflare 头 30 天数据为 2026 年 3 月 10 日至 4 月 9 日，break glass 数据同区间。</em></p>
+<hr />
+<footer><a href="daily/">← 回到个人主页</a> · <a href="daily/">每日推荐深度解读</a></footer>
+</main>
+</body>
+</html>
