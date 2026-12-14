@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>声明一次，从笔记本跑到 Kubernetes：AX · Google 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>声明一次，从笔记本跑到 Kubernetes：Google 的 AX agent 工作负载</h1>
+<p class="sub">来源：Google Developers Blog《Declare AI agent workloads once and run them from your laptop to Kubernetes with AX》· 作者：Ivan Nardini、Drake Williams · 原文发布 2026-12-10 · 解读 2026-12-14 · <a href="https://developers.googleblog.com/run-ai-agents-on-kubernetes-with-ax/">原文链接</a></p>
+<div class="note"><p><strong>一句话：</strong>AX（Agent Executor）把一个 agent 声明为三份 YAML——Workspace（文件）、Gateway（能访问什么、密钥如何注入）、Task（目标与判定）——同一套清单先在本地 kind 集群跑，再原样 promote 到 GKE；判定成败的是测试，不是 agent 自己的回复。</p></div>
+
+<h2>问题：手工搭的 agent 运行时，换个环境就散架</h2>
+<p>在笔记本上跑通的 agent，上集群通常要重搭一遍，因为沙箱、文件、网络规则、密钥、机器规格全变了。原文把团队要为每个 agent 手工搭建的东西归为四件：<strong>沙箱</strong>（隔离它写的代码）、<strong>预备环境</strong>、<strong>访问控制</strong>（它能触达什么）、<strong>生命周期</strong>。AX 是建在 Agent Substrate 之上的开源控制平面，给每件东西一个声明式原语，用 YAML 声明、用类似 <code>kubectl</code> 的 CLI 应用。</p>
+<div class="diagram"><div class="grid3">
+<div class="prim"><b>Workspace</b><span>起始文件与环境：setup 跑一次、留快照，每任务一份副本</span></div>
+<div class="prim"><b>Gateway</b><span>出口白名单 + 凭据注入：密钥不进沙箱</span></div>
+<div class="prim"><b>Task</b><span>镜像+Workspace+Gateway+目标：一个有状态的沙箱化运行</span></div>
+</div><p class="cap">AX 三件套：文件、访问、执行各一份清单</p></div>
+
+<h2>示例：修一个失败测试，再探沙箱边界</h2>
+<p>示例很小：Antigravity CLI（agy，Google 的编码 agent）修一个 Python 小项目里失败的测试（<code>word_count</code> 按单个空格切分，制表符或双空格就数错）。你不用手敲步骤：导出 Gemini API key 后，让自己的编码 agent 按仓库 <code>AGENTS.md</code> 在本地集群跑示例、且不打印密钥。AX 的本地开发者模式在 kind（Kubernetes in Docker）上拉起全栈，创建五样东西：Workspace、存 key 的 Secret、给 Gemini 调用加 key 的 Gateway、Task 1 <code>fix-test</code>（跑 agent 修代码）、Task 2 <code>probe</code>（不跑 agent，只报告沙箱能看到什么）。两个任务共用 Workspace 与 Gateway，但各在自己的沙箱里、用自己那份文件副本。</p>
+
+<h3>Workspace：文件只声明一次</h3>
+<p>Workspace 声明任务的起始环境：AX 把 setup 跑一次、保留快照，每个任务拿到自己的副本。示例的 <code>profile</code> 与任务镜像和资源限额一致（2 CPU、4Gi 内存），任务直接从快照启动、不重跑 setup。setup 还把起始点 commit 并打 <code>start</code> tag，这样即使 agent 自己 commit，改动也能以 diff 形式呈现——这是给验证留的锚点。</p>
+
+<h3>Gateway：密钥留在沙箱外</h3>
+<p>Gateway 列出沙箱可达的主机，其余请求直接失败；同时让 Agent Substrate 的出口代理把凭据注入到获批的出站请求上。真 key 存在带 <code>ax.io/credential=true</code> 标签的 Kubernetes Secret 里，沙箱内环境变量只有字符串 <code>placeholder</code>，Gateway 在请求出站时把 header 换成真 key。示例一条规则就够（镜像内置 agy、启动不下载东西）；需要包仓库或代码托管时，显式加规则。原文也坦承当前短板：<code>ax describe</code> 还不显示被 Gateway 拒绝的请求，任务卡住时要看任务输出与 <code>/workspace/.ax/sessions/</code> 下的 agent 日志。</p>
+<div class="diagram"><div class="flow">
+<div class="node warnb"><b>沙箱内</b>只有 placeholder</div><div class="arrow">→</div>
+<div class="node"><b>Gateway 出口代理</b>白名单校验 + 注入真 key</div><div class="arrow">→</div>
+<div class="node teal"><b>Gemini API</b>HTTP 200</div>
+</div><p class="cap">凭据注入：key 从不进入沙箱，未列名主机连 DNS 都解析不了</p></div>
+
+<h3>Task 1：让测试记录结果，而不是 agent 自述</h3>
+<p>Task 是 AX 的可移植执行单元。注意一个语义细节：AX 跟踪的是沙箱状态而非命令如何结束，所以命令退出后任务仍显示 <code>Running</code>，结果必须由命令自己记录。示例脚本在 agent 退出后跑测试，把报告（agent 退出码、<code>git diff --stat</code>、测试文件 sha256、unittest 输出）写入 <code>/workspace/.ax/report.txt</code>，把测试退出码写入 result 文件。原文的判语很直白：<strong>由测试、而非 agent，决定结果</strong>（v0.4 里由任务脚本做这个检查）。<code>debug: true</code> 允许 <code>ax ssh</code> 进沙箱看文件，仅限本地开发；生产环境应让任务通过 API（例如报给 CI 系统）汇报结果并关掉 debug。跑完报告显示 1 个文件变更、测试 OK。</p>
+
+<h3>Task 2：probe 验证隔离真的成立</h3>
+<p>probe 任务的输出同时验了环境与控制两件事：它那份 Workspace 副本里测试仍失败（证明两任务文件互不影响），且测试文件哈希与 Task 1 报告一致（证明 agent 没动测试文件）；沙箱里 key 是 placeholder 却能调通 Gemini API（HTTP 200，Gateway 注入生效），而未列名的 example.com 解析失败（HTTP 000）。这一步的价值在于把「我们以为隔离了」变成可检查的证据。</p>
+
+<h2>同一套清单上 GKE</h2>
+<p>AX 开源、跑在任何装了 Agent Substrate 的 Kubernetes 集群上。 <code>ax promote</code> 把任务及其 Workspace、Gateway 复制到另一个 Kubernetes context 的集群并从头运行。原文实测条件写得很具体：AX v0.4.0、GKE 1.37.3、两台 c3-standard-4 节点跑沙箱。集群侧多三步：装 Agent Substrate 并以集群管理员身份 <code>ax install</code>；在集群侧也存一份 Secret（<strong>promote 不复制 Secret</strong>）；按 Workspace 与任务给 worker 定规格（示例 WorkerPool 每 worker 2 CPU、6GiB，任务本身 2 CPU、4GiB，原样跑通）。promote 后 <strong>13 秒</strong>任务在 GKE 完成，同样的修复、同样的 OK；含 Agent Substrate 两个服务节点的集群按 2026 年 12 月 us-central1 标价每小时不到 1 美元，跑完记得删。</p>
+<div class="diagram"><div class="flow">
+<div class="node"><b>本地 kind</b>三份清单 + Secret</div><div class="arrow">→ ax promote →</div>
+<div class="node teal"><b>GKE</b>13 秒完成，同修复同 OK</div>
+</div><p class="cap">可移植性验证：清单不变，Secret 需在目标集群另行放置</p></div>
+
+<h2>开发者预览的边界</h2>
+<ul>
+<li><strong>钉版本</strong>：v0.4 是开发者预览，API 是 <code>ax.io/v1alpha1</code>，首个稳定版前会变，测试时钉住 v0.4.0。</li>
+<li><strong>一目标一任务</strong>：每个目标独立成 Task，结果与沙箱才分得开；需要在同一任务里多轮跟进的场景还在收集需求。</li>
+<li><strong>恢复时先查已存结果</strong>：resume 会在保存的 <code>/workspace</code> 上重跑命令，命令要先检查自己的 result（如示例所做），否则重复执行。</li>
+<li><strong>给 agent 独立 key</strong>：沙箱里虽只有 placeholder，请求仍消耗真 key 的配额；独立 key 便于计量与吊销。</li>
+<li><strong>按需使用</strong>：AX 适合需要沙箱、预备文件或密钥隔离的 agent；无密钥的短脚本不必上。</li>
+</ul>
+<p>路线图上还有 budgets（预算）、sessions、memory、trajectories（轨迹）、共享 Workspace 快照——也就是说配额、会话记忆与可观测轨迹目前都还不在 v0.4 里。</p>
+<div class="warn"><p><strong>读数字时注意条件：</strong>13 秒、每小时不到 1 美元来自单个小示例（一个 Python 词数 bug、2 CPU/4GiB 任务、两台 c3-standard-4）在特定区域标价下的实测，不是规模化 agent 集群的成本结论；整套东西是 v0.4 开发者预览，API 未稳定。</p></div>
+
+<h2>和我的工作连接</h2>
+<ul>
+<li><strong>「测试决定结果」正是门禁的形状。</strong>Task 脚本在 agent 退出后跑测试、写 result、附 diff 与测试文件哈希——这就是你 CI 门禁判阻塞需要的证据链：agent 自述不算数，确定性验证器 + 可复查的报告才算。probe 任务则相当于给沙箱本身写一个验证用例。</li>
+<li><strong>Gateway 模式可直接搬进 skill 验证环境。</strong>密钥不进沙箱、出口白名单、placeholder 注入，与 containment 的思路一致；给每个 agent/skill 独立 key 计量配额，也正好接上多智能体公地悲剧的配额切分。</li>
+<li><strong>Workspace 快照 + start tag 是可复现的起点。</strong>setup 跑一次留快照、每任务一份副本、起始点打 tag，解决的是「agent 改了什么、从哪改的」的可审计性——构建失败归因里同样需要固定基线。</li>
+<li><strong>声明式清单 vs 手工运行时。</strong>你为团队规划 personal agent 平台时，AX 的三原语（文件/访问/执行）是一个可对照的最小切分；但要注意它把 budgets、sessions、memory、trajectories 都留给了路线图，平台真正难的配额与轨迹部分它还没做。</li>
+</ul>
+<p class="sub">本文为中文深度解读，非逐字翻译；数字与示例均来自原文（Google Developers Blog，2026-12-10），引用原文不超过 50 字。</p>
+
+<footer><a href="./">← 回到大厂技术文章列表</a> · <a href="../daily/">回到主页</a></footer>
+</main>
+</body>
+</html>

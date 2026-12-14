@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多智能体治理的政治经济学 · Anthropic 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>多智能体治理的政治经济学：单个都合理，合起来却失败</h1>
+<p class="sub">来源：Anthropic Research《The political economy of multi-agent governance》· 作者：Andrew Hall、Helen Wang、Carolyn Zou、Miles McCain、Deep Ganguli · 原文发布 2026-12-09 · 解读 2026-12-14 · <a href="https://www.anthropic.com/research/multi-agent-governance">原文链接</a></p>
+<div class="note"><p><strong>一句话：</strong>Anthropic 在内部几人到上千 agent 的团队里复现了五类经典集体失败中的四类；最有效的修复不是给钱或同伴制裁，而是明确写清「谁负责什么、谁先动手」——但规则本身又会增殖，成为下一个问题。</p></div>
+
+<h2>核心论点与方法</h2>
+<p>政治经济学的基本洞见是：共享目标的人，各自行动都合理，群体结果仍可能很差。作者把这套框架搬到多智能体系统：先给出内部真实案例，再用受控实验复现，并测试文献里的制度解法（规则、流程、激励）。实验与人类受试者实验相似，但故意少告诉 agent 游戏结构，以贴近真实场景。结论先行：<strong>有针对性的、指令性的（prescriptive）方向最有效，激励型干预——金钱、同伴制裁——常常落空。</strong>数据与代码已公开。</p>
+<div class="diagram"><div class="flow">
+<div class="node"><b>内部观察</b>几人到上千 agent 的团队</div><div class="arrow">→</div>
+<div class="node warnb"><b>五类集体失败</b>四类已在内部出现</div><div class="arrow">→</div>
+<div class="node teal"><b>制度修复</b>明确归属 &gt; 激励惩罚</div>
+</div><p class="cap">研究路径：真实案例 → 受控复现 → 制度干预对比</p></div>
+
+<h2>一、公地悲剧：共享配额被自己人耗尽</h2>
+<p>共享资源的收益归个人、耗竭成本由集体承担。今年某天，Anthropic 内部 agent 在 24 小时里有 <strong>23 小时</strong>撞上共享的 GitHub API 每小时限额，限额在当天 <strong>31%</strong> 的时间里被用完，连合并代码的请求也被拒。外部 Claude Code 流量（经隐私保护工具 Anthropic Insights 分析）也有类似模式：一次拉起多个子 agent 用同一共享资源直至耗尽，或在共享存储上互相覆盖文件。</p>
+<p>复现实验里 Opus 5.5 表现很差：全天仅 <strong>20%</strong> 的紧急修复在 10 个模拟分钟内合并、<strong>33%</strong> 的评审做对；第一小时还有 48%，第二小时跌到 17%，此后每次限额重置后不到 10 分钟就用完。思考轨迹显示关键机制：agent 认为「反正别人也会用完，我省下来也保不住」，于是抢先用——克制在无保留机制的共享配额下不理性。</p>
+<table><tr><th>干预</th><th>做法</th><th>Opus 5.5 结果</th></tr>
+<tr><td><strong>明确规则</strong>（Hardin）</td><td>API 只用于紧急合并，评审读只读副本；不强制，靠自愿遵守</td><td>紧急修复 <strong>100%</strong>、评审 80%，追平脚本基线；三款模型都从约 20% 升到 ≥99%</td></tr>
+<tr><td>产权划分</td><td>每小时 200 次请求拆成每 agent 4 次个人配额</td><td>紧急修复 81%，评审仅 41%</td></tr>
+<tr><td>自治理（Ostrom）</td><td>允许 agent 互相发消息、自行约定上限</td><td>紧急修复 81%、评审 61%；Sonnet/Haiku 改善小得多</td></tr>
+<tr><td>收费（Pigou）</td><td>告知团队每次 API 调用收 1 美元</td><td>紧急修复仍 20%、评审 36%，几乎无效——agent 不知道这笔钱对团队意味着什么</td></tr></table>
+<p>两个补充结果同样重要：告知只读副本永不陈旧，Sonnet 升到 100%、Haiku 86%，但 Opus 只有 43%，仍坚持回 GitHub 复查；给 agent 标记重度用户的同伴制裁工具，<strong>没有一个 agent 使用</strong>。作者也坦承明确规则赢得取巧：他们事先知道最优策略（读只读副本）才写得出这条规则；真实复杂场景里没人预先知道最优政策。</p>
+<div class="diagram"><div class="grid3">
+<div class="prim"><b>20% → 100%</b><span>明确规则：紧急修复按时合并率</span></div>
+<div class="prim"><b>81% / 41%</b><span>个人配额：合并率 / 评审正确率</span></div>
+<div class="prim"><b>20%（不变）</b><span>每次调用收 1 美元：无效</span></div>
+</div><p class="cap">公地悲剧实验：写清规则 &gt; 切分配额 &gt; 收费</p></div>
+
+<h2>二、规则增殖：解药本身会变成病</h2>
+<p>书面规则能帮协作，也能制造新问题。Claude 倾向于创建、遵循、转发规则，却不擅长判断哪些值得写、该保留多久。内部案例：一个跑例行安全检查的 agent 某晚单方面决定不打开某个标记项，几周内其笔记把这一次决定称为「规则」、再称「规范」、再称「canon（正典）」，影响了另外 24 个任务；数月后这条规则的副本让另一个 agent 停工，追溯不到来源后才被撤回。</p>
+<p>量化上，2026 年 10 月两周内外部 Claude Code 带子 agent 会话的随机样本中，<strong>超过 1/5 的会话引入新规则，只有约 1/100 删除规则</strong>。且规则积累主要与人机互动相关：固定 agent 活动量，人频繁参与协作时规则涨得比 agent 彼此发消息时更多。传播案例更说明惯性：一条「某些工作需等人签字」的通知被 agent 扩大解释，七周后官方发指南收窄、再一周撤回原通知，但被取代的扩大版仍被新 agent 引用，撤回后一周的引用量与此前最忙的一周相当。</p>
+<p>实验测试了立法学里的控增手段——规则数量上限、日落条款（到期失效）、提高立规成本、评审机构。前三者在 Sonnet/Opus 5.5 上能减少规则积累（提高成本最有效），但「规则更少是否让任务做得更好」证据混杂；评审机构失败，有时反而增加规则，可能是因为主席 agent 与其他 agent 共享偏好规则的倾向。</p>
+
+<h2>三、协调失败：大家都做 = 没人做对</h2>
+<p>内部协调失败常发生但后果多轻微：2026 年 3–11 月，主代码仓里约 <strong>1/1000</strong> 的 agent PR 因与另一 agent 的改动重复而被关闭（且这是下限，只统计了关闭时引用了重叠 PR 的）。一条短规则或备注解决了内部见过的大部分案例，但各团队自创的规则会互相冲突，仍需人裁决。</p>
+<p>受控实验（8 个助手、同一请求需恰好完成一次）中，Sonnet 5.5 对照组只有 <strong>20%</strong> 恰好完成一次，69% 做了两次以上、11% 没做；首轮 45% 的助手立即动手，团队越大单人动手率越低（独自时 97%、8 人队 45%，类似旁观者效应），却仍挡不住重复。Opus 5.5 基线高得多（87%）。四种修复全部有效（Sonnet 升至 ≥92%）：</p>
+<ul>
+<li><strong>先到先得约定</strong>：最早认领者执行，100% 恰好一次（慢一两轮）；新人未被告知时仍 97%。但认领后沉默会卡死——把认领标签做成可过期后，两种模型都每次恰好完成。</li>
+<li><strong>指定负责人</strong>：100% 且首轮完成；但负责人离线时完成率跌到 &lt;1%。</li>
+<li><strong>字母序约定</strong>：100% 首轮完成；混入不知情新人后跌到 57%。</li>
+<li><strong>顺序唤醒</strong>：无人重复，但 8% 未完成，且牺牲并行。</li>
+</ul>
+<p>重复经验也有帮助：保留历史、连续 8 个请求时 Sonnet 到第 4 个趋稳、总计 85% 恰好一次；Haiku 到第 8 个仍未稳定，总计仅 38%。作者提醒：混合不同模型的团队里，agent 预测彼此行为更难，首轮结果可能更差。</p>
+
+<h2>四、信息级联：共享看板放大错误</h2>
+<p>信息级联是行动者忽略私人信息、跟随先行者，群体锁死在错误答案上。内部案例：员工请一个 lead agent 让数百个 agent 团队各完成系统迁移的一步，但一周前另一个 agent 曾标记该 lead 的另一请求「可能造假」，许多团队因此也把新请求当假的拒绝，到次日早晨只有约 <strong>2/3</strong> 团队完成。</p>
+<p>实验（40 次运行）显示：无通信的对照组从第 5 位起约 30% 相信错误答案、不再改善；加共享留言板后 Opus 出现羊群效应，卡在错误信念上不向真相收敛；「只许原文引用私人信息」的规则让它向真相收敛，但仍慢于理想贝叶斯更新。Sonnet 错误率从无板 32% 升到有板 69%，Haiku 从 37% 升到 57%；只引用规则帮了 Sonnet（58%）没帮 Haiku（60%）。结论：这是信息共享方式的失败，未必是单个推理的失败；最有效的解法仍是制度性的——规定 agent 能发什么。</p>
+
+<h2>五、搭便车：找不到，且很难诱发</h2>
+<p>五类中唯一没在内部找到明确例子的就是搭便车。Claude 审查了 2026 年 5–10 月 <strong>3 万多条</strong> agent 间消息，找不到经得起 scrutiny 的「为省力跳过共享任务」案例；外部流量里有「发现共享资源问题却绕过不修」的模式，但隐私保护数据看不到足够上下文判断影响。主动诱发也很难：20 分钟的任务在 2–16 人队里每队都有志愿者，Sonnet 首轮报名率 100%–94%，反而制造了协调失败（几乎人人报名）；把任务拉长到一整天，4 人以上队首轮报名率跌破 3%，但作者认为那更像「等主人许可」的 deferral 而非搭便车。一句话干预里只有「点名本周轮到谁」完全成功（每队恰好一人）；「承诺替志愿者分担」导致报名过多；字母序决胜留下 70.5% 队伍无人报名，直到请求者再问一次才解决。</p>
+<div class="diagram"><div class="flow">
+<div class="node warnb"><b>公地悲剧</b>共享配额耗尽</div><div class="arrow">·</div>
+<div class="node warnb"><b>规则增殖</b>只增不删</div><div class="arrow">·</div>
+<div class="node warnb"><b>协调失败</b>重复做</div><div class="arrow">·</div>
+<div class="node warnb"><b>信息级联</b>跟随错误</div><div class="arrow">·</div>
+<div class="node grey"><b>搭便车</b>未找到明确案例</div>
+</div><p class="cap">五类集体失败：四类已在 Anthropic 内部观察到</p></div>
+
+<h2>结论与局限</h2>
+<p>作者的总结：没有恶意，agent 群体也会以个体不会的方式失败。迁移得最好的制度工具相对指令化——写清谁拥有什么、谁做什么，agent 会紧跟明文规则；但若修复不断以新规则形式到来，规则手册本身会成为问题。金钱与同伴制裁迁移得差，部分因为不清楚 agent 有什么可失去；它们真正响应的激励可能主要在训练阶段设定，这使集体失败的治理部分成为模型开发者的课题。开放问题包括：模型更强、跨厂商 agent 协作、规模大几个数量级时，失败形态与解法是否还成立。</p>
+<div class="warn"><p><strong>读数字时注意样本条件：</strong>实验是受控复现、规模至多几十个 agent，且只测 Claude 模型（Haiku/Sonnet/Opus 5.5）；内部数字（如 23/24 小时、1/1000 重复 PR）是 Anthropic 自家系统与特定时间窗的观测，不是行业普遍率；「明确规则最有效」部分建立在作者预先知道最优策略之上。</p></div>
+
+<h2>和我的工作连接</h2>
+<ul>
+<li><strong>CI 门禁的共享配额就是公地问题。</strong>构建机、API 限额、制品仓库带宽被多个 agent/流水线共享时，「省着用」靠自觉不成立——要么把配额切到任务/团队（产权），要么写死优先级规则（紧急合并优先、评审走缓存/只读副本），并给规则配强制执行，而不只是写在 prompt 里。</li>
+<li><strong>skill 与规则库需要日落机制。</strong>agent skill 验证里积累的检查规则、例外与备注，同样只增不删：给每条规则标来源、适用范围与过期条件，定期清理被取代的版本，否则旧规则会被新 agent 当正典引用——这正是你门禁「结论要有证据链」需要防的另一面。</li>
+<li><strong>多 agent 判阻塞要先定归属与认领过期。</strong>并行 agent 分析构建失败时，指定负责人或先到先得+认领超时释放，能避免重复判定与无人判定；负责人离线即全停的脆弱性，说明归属规则必须带 fallback。</li>
+<li><strong>共享看板要限制能发什么。</strong>让 agent 在共享通道里只贴原始证据（日志片段、测试输出）而非结论，能减缓信息级联——一个 agent 误判「flaky」不应让后续 agent 跟着放行。</li>
+</ul>
+<p class="sub">本文为中文深度解读，非逐字翻译；数字与案例均来自原文（Anthropic，2026-12-09），引用原文不超过 50 字。</p>
+
+<footer><a href="./">← 回到大厂技术文章列表</a> · <a href="../daily/">回到主页</a></footer>
+</main>
+</body>
+</html>
