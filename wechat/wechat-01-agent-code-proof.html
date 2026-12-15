@@ -41,6 +41,8 @@
 <p>一是自评会偏心。模型判断自己的输出，天然倾向于给通过。二是抽样一次会骗人。Hugging Face 的 agent evals 指南里有一组数字很能说明问题：同一组 8 个任务，「至少成功一次」的通过率是 87.5%，「每次都成功」只有 12.5%。只跑一次就下结论，等于只看了运气最好的那次。要看的是 pass-every-time，不是 pass-at-least-once。</p>
 <p>这不是我一个人的体感。OpenAI 在 2026 年 2 月 23 日宣布不再报告 SWE-bench Verified 分数：审计发现 o3 不能稳定解出的 138 个任务里，59.4% 存在实质性缺陷（来源：OpenAI，2026-02-23；经 2026-11-28 复盘文汇总）。2026 年 9 月的论文《SWE-Bench Pro Verified》（arXiv:2609.08149）也指出，答案泄漏和任务质量问题会系统性抬高分数，修复后部分模型成绩明显下滑。</p>
 <p>说白了：连最权威的基准测试都会「看起来对」。放到我的门禁里就是同一句话——一次构建通过，不能证明这次变更没问题；一次构建失败，也不能证明这次变更有问题。结论的置信度，来自你重复验证的方式，而不是某一次运行的结果。</p>
+<p>最近又多了一组更贴近门禁现场的数字。GoodCodeBench（arXiv:2612.07307，微软研究院与北京大学，2026-12-04）换了个测法：不测 agent 能不能把红测试修绿，而是给它一个测试本来就绿的仓库，看它能不能按真人 reviewer 的结构性意见改代码——解耦、改 API、删重复、简化控制流。13 个模型、1,300 次运行的结果是：90.2% 的补丁编译通过、测试保持全绿，但这些绿补丁里 51.4% 没通过可维护性审计，只有 43.8% 的运行拿到一致通过。</p>
+<p>也就是说，绿灯证明的只是「没弄坏测试已经知道怎么查的行为」，证明不了「这段代码值得合并」。放到门禁里，这意味着要拆成两道：第一道是确定性存活——构建、类型、单测；第二道是结构审计——调用点有没有漏改、复杂度与重复有没有涨、是不是只套了一层新壳。第一道不过，agent 自己回去改；第二道不过，不进人工 review 队列。把「CI 全绿的 agent PR 数」当 KPI，优化的其实是债务的累积速度。</p>
 <h2>四个真实场景，同一套验证逻辑</h2>
 <p>我近两年用 AI 辅助的工作，主要有四类。场景不同，但验证逻辑是同一套：先定标准，再用确定性的检查去对，而不是让 agent 自证。</p>
 <p><strong>场景一：安卓系统与内核版本升级，接口变更适配。</strong> 系统和内核升级时接口会变，agent 帮我改适配代码。改对了没有，不能看它改了多少处，要看接口契约有没有被逐条验证：新接口的签名、返回值语义、废弃接口的替代路径，每一条都要有对应的检查点。编译通过只是第一关，接口兼容性检查和调用点回归才是证据。最容易翻车的是语义变化——签名没变、含义变了，编译和单测全绿，行为却错了。所以升级适配要把接口文档的语义变化列成清单，逐条过，而不是看「编没编过」。</p>
@@ -56,11 +58,12 @@
 <li>每次运行留一条能重放的轨迹。复现不出来的「成功」不算数。</li>
 <li>「没找到关联」≠「没有关联」。放行概率性问题可以，但要留痕、进清单。</li>
 <li>不可逆动作永远留人工确认。验证器再强，也不接管。</li>
+<li>绿灯只过第一道门。合并前再过结构审计：调用点漏改、复杂度/重复增量、只套壳不解耦——这三样要能被确定性检查拦下，而不是靠 reviewer 眼睛扫。</li>
 </ol>
 <p>门禁不是法庭，是排行榜管理员。我要做的不是判断 agent「有没有作弊」，而是提前写好：什么算通过，什么算失败，什么成绩必须能在真机上回放。规则写在前面，吵架就少一半。</p>
 <p>我最近在把门禁里这套验证动作做成一个小工具，想找几位同样在做 agent 或 CI 的同行聊聊：你们现在是怎么验 agent 输出的？评论区说说，我按大家的答案继续写下一篇。</p>
 <hr />
-<p><em>数据来源：OpenAI《Why we no longer evaluate SWE-bench Verified》（2026-02-23）；《SWE-Bench Pro Verified: A Reliable Benchmark for Software Engineering Agents》（arXiv:2609.08149，2026-09-08）；Scale Labs《Agentic Rubrics: Teaching AI to Verify Code the Way Developers Do》（2026-03-11）；Hugging Face agent evals 指南。</em></p>
+<p><em>数据来源：OpenAI《Why we no longer evaluate SWE-bench Verified》（2026-02-23）；《SWE-Bench Pro Verified: A Reliable Benchmark for Software Engineering Agents》（arXiv:2609.08149，2026-09-08）；Scale Labs《Agentic Rubrics: Teaching AI to Verify Code the Way Developers Do》（2026-03-11）；Hugging Face agent evals 指南；GoodCodeBench（arXiv:2612.07307，2026-12-04，51.4% 的分母是通过测试的补丁，不是全部运行），解读见 DEV Community《Green CI Is Lying to You About Your Coding Agent》（2026-12-14）。</em></p>
 <hr />
 <footer><a href="daily/">← 回到个人主页</a> · <a href="daily/">每日推荐深度解读</a></footer>
 </main>
