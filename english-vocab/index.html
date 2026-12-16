@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>一节课样品包 · Unit 1 What's he like?</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef4f1;
+        --card: #ffffff;
+        --ink: #1d2b30;
+        --muted: #5c6f72;
+        --line: #d8e4de;
+        --teal: #0e7c6b;
+        --teal-deep: #0a5f52;
+        --teal-tint: #e2f2ec;
+        --coral: #e4572e;
+        --coral-tint: #fdeee7;
+        --amber: #e8930c;
+        --amber-tint: #fdf3e0;
+        --good: #1a8a4a;
+        --good-tint: #e4f4e9;
+        --bad: #d63a2f;
+        --bad-tint: #fdecea;
+        --shadow: 0 2px 10px rgba(20, 50, 45, 0.07);
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f171a;
+          --card: #182328;
+          --ink: #e9f1ee;
+          --muted: #9db3ad;
+          --line: #2a3a3f;
+          --teal: #2fbf9f;
+          --teal-deep: #2fbf9f;
+          --teal-tint: #16302a;
+          --coral: #ff8a66;
+          --coral-tint: #38231c;
+          --amber: #f5b14c;
+          --amber-tint: #38300f;
+          --good: #4cc97e;
+          --good-tint: #14301f;
+          --bad: #ff7a6e;
+          --bad-tint: #3a1d1a;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .en { font-family: "Fredoka", "Noto Sans SC", sans-serif; }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px 64px; }
+      button { font-family: inherit; cursor: pointer; min-height: 40px; }
+      a { color: var(--teal-deep); }
+
+      /* ---------- hero ---------- */
+      .hero { padding: 40px 0 8px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px; align-items: center; }
+      .sample-badge {
+        display: inline-block; background: var(--amber-tint); color: var(--amber);
+        border: 1px solid var(--amber); border-radius: 999px;
+        padding: 2px 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+      }
+      .hero h1 {
+        font-family: "Noto Serif SC", serif; font-weight: 900;
+        font-size: clamp(30px, 5.2vw, 46px); line-height: 1.25; margin: 14px 0 6px;
+      }
+      .hero h1 .lesson-en { display: block; font-family: "Fredoka", sans-serif; font-weight: 600; color: var(--teal); letter-spacing: 0.01em; }
+      .hero .lede { color: var(--muted); font-size: 17px; margin: 10px 0 18px; max-width: 34em; }
+      .meta-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .meta-chips span {
+        background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+        padding: 4px 14px; font-size: 14px; font-weight: 500; box-shadow: var(--shadow);
+      }
+      .word-cloud { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 8px 0; }
+      .word-cloud span {
+        font-family: "Fredoka", sans-serif; font-weight: 500;
+        background: var(--card); border: 1.5px solid var(--line); border-radius: 12px;
+        padding: 6px 16px; font-size: 19px; box-shadow: var(--shadow);
+      }
+      .word-cloud span:nth-child(3n) { transform: rotate(-2deg); color: var(--teal); border-color: var(--teal); }
+      .word-cloud span:nth-child(4n) { transform: rotate(1.6deg); color: var(--coral); border-color: var(--coral); }
+      .word-cloud span:nth-child(5n) { transform: rotate(-1.2deg); }
+
+      .flow {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); margin: 26px 0 6px; overflow: hidden;
+      }
+      .flow div { padding: 16px 18px; position: relative; }
+      .flow div + div { border-left: 1px dashed var(--line); }
+      .flow b { display: block; font-size: 16px; }
+      .flow b i {
+        font-style: normal; display: inline-grid; place-items: center;
+        width: 24px; height: 24px; border-radius: 50%; margin-right: 8px;
+        background: var(--teal); color: #fff; font-size: 14px; vertical-align: -5px;
+      }
+      .flow p { margin: 6px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+
+      /* ---------- sticky nav ---------- */
+      .toc {
+        position: sticky; top: 0; z-index: 20; margin: 22px -20px 0; padding: 10px 20px;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        display: flex; flex-wrap: wrap; gap: 8px;
+      }
+      .toc a {
+        text-decoration: none; color: var(--ink); font-weight: 700; font-size: 15px;
+        background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+        padding: 7px 16px; min-height: 38px; display: inline-flex; align-items: center;
+      }
+      .toc a:hover { border-color: var(--teal); color: var(--teal-deep); }
+
+      /* ---------- sections ---------- */
+      section { margin-top: 52px; scroll-margin-top: 72px; }
+      .sec-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 6px; }
+      .sec-num {
+        font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 15px;
+        background: var(--teal); color: #fff; border-radius: 8px; padding: 2px 10px;
+        align-self: center;
+      }
+      .sec-head h2 { font-family: "Noto Serif SC", serif; font-weight: 900; font-size: clamp(24px, 4vw, 32px); margin: 0; }
+      .audience { font-size: 13px; font-weight: 700; color: var(--coral); background: var(--coral-tint); border-radius: 999px; padding: 2px 12px; align-self: center; }
+      .sec-sub { color: var(--muted); margin: 4px 0 20px; max-width: 46em; }
+
+      /* ---------- word cards ---------- */
+      .word-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+      .word-card {
+        background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); padding: 18px 20px 16px; position: relative;
+      }
+      .word-card .top { display: flex; align-items: center; gap: 12px; }
+      .word-card .word { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 30px; line-height: 1.15; }
+      .word-card .phonetic { color: var(--muted); font-size: 15px; }
+      .speak-btn {
+        margin-left: auto; flex: none; width: 44px; height: 44px; border-radius: 50%;
+        border: 1.5px solid var(--teal); background: var(--teal-tint); color: var(--teal-deep);
+        display: grid; place-items: center; padding: 0;
+      }
+      .speak-btn:hover { background: var(--teal); color: #fff; }
+      .speak-btn svg { width: 20px; height: 20px; }
+      .word-card .meaning { font-size: 18px; font-weight: 700; margin: 8px 0 2px; }
+      .word-card .example { margin: 8px 0 0; font-size: 15px; }
+      .word-card .example .en { font-size: 16.5px; }
+      .word-card .example .cn { color: var(--muted); display: block; font-size: 14px; }
+      .tip {
+        margin-top: 12px; background: var(--amber-tint); color: var(--ink);
+        border-radius: 10px; padding: 7px 12px; font-size: 14px;
+      }
+      .tip b { color: var(--amber); }
+
+      /* ---------- printable sheets ---------- */
+      .print-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+      .btn {
+        border: 1.5px solid var(--teal); background: var(--teal); color: #fff;
+        border-radius: 999px; padding: 9px 22px; font-size: 15.5px; font-weight: 700;
+        display: inline-flex; align-items: center; gap: 8px;
+      }
+      .btn svg { width: 17px; height: 17px; }
+      .btn.ghost { background: var(--card); color: var(--teal-deep); }
+      .btn:hover { filter: brightness(1.08); }
+      .print-hint { color: var(--muted); font-size: 14px; }
+      .print-banner {
+        display: none; background: var(--teal-tint); border: 1px solid var(--teal);
+        border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 15px;
+      }
+      .print-banner.show { display: block; }
+
+      .sheet {
+        background: #fff; color: #22303a; border: 1px solid #cfdcd6; border-radius: 6px;
+        box-shadow: 0 6px 24px rgba(20, 50, 45, 0.13);
+        padding: 34px 40px 30px; margin-bottom: 28px;
+      }
+      .sheet-head { text-align: center; border-bottom: 2.5px solid #0e7c6b; padding-bottom: 12px; margin-bottom: 8px; }
+      .sheet-head .sheet-kicker { font-size: 13px; letter-spacing: 0.3em; color: #0e7c6b; font-weight: 700; }
+      .sheet-head h3 { font-family: "Noto Serif SC", serif; font-size: 25px; margin: 4px 0 2px; }
+      .sheet-head .sheet-lesson { color: #5c6f72; font-size: 14.5px; }
+      .sheet-head .sheet-lesson .en { font-size: 16px; }
+      .sheet-meta { display: flex; flex-wrap: wrap; gap: 8px 34px; font-size: 15px; margin: 14px 2px 4px; }
+      .sheet-meta .fill { display: inline-block; min-width: 110px; border-bottom: 1.5px solid #9db3ad; height: 1.2em; vertical-align: bottom; }
+      .sheet-meta .fill.short { min-width: 70px; }
+      .howto {
+        display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+        background: #e2f2ec; border-radius: 10px; padding: 9px 14px; margin: 12px 0 18px; font-size: 15px;
+      }
+      .howto b { color: #0a5f52; }
+      .howto .step { background: #fff; border: 1px solid #b9d8cc; border-radius: 999px; padding: 1px 12px; font-weight: 700; }
+      .howto .arrow { color: #0e7c6b; font-weight: 700; }
+
+      .trace-row { display: grid; grid-template-columns: 118px 1fr; gap: 14px; align-items: center; padding: 7px 0; }
+      .trace-row .label { font-size: 15px; line-height: 1.4; }
+      .trace-row .label .no { color: #0e7c6b; font-weight: 900; margin-right: 5px; }
+      .trace-row .label small { display: block; color: #82969a; font-size: 12.5px; }
+      .quad {
+        height: 66px; position: relative; overflow: hidden;
+        border-top: 1.5px solid #b7c9c2;
+        background-image:
+          linear-gradient(to bottom, transparent 21px, #d7e3de 21px, #d7e3de 22.5px, transparent 22.5px),
+          linear-gradient(to bottom, transparent 43px, #e4572e 43px, #e4572e 44.5px, transparent 44.5px),
+          linear-gradient(to bottom, transparent 64.5px, #b7c9c2 64.5px, #b7c9c2 66px);
+      }
+      .quad .cells { display: flex; align-items: flex-start; height: 100%; }
+      .quad .cell {
+        font-family: "Fredoka", sans-serif; font-weight: 500; font-size: 33px; line-height: 1;
+        padding: 13px 10px 0 14px; white-space: nowrap; color: #22303a;
+      }
+      .quad .cell.ghost { color: #c3d2cb; }
+      .quad .cell.blank { flex: 1; }
+      .quad .cell + .cell { border-left: 1px dashed #e0eae5; height: 100%; }
+
+      .dict-row { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; padding: 8px 0; }
+      .dict-row .prompt { font-size: 17px; font-weight: 700; }
+      .dict-row .prompt .no { color: #0e7c6b; font-weight: 900; margin-right: 8px; }
+      .dict-row .prompt small { display: block; color: #82969a; font-weight: 400; font-size: 13px; margin-left: 26px; }
+      .answer-key {
+        margin-top: 18px; padding-top: 10px; border-top: 1px dashed #cfdcd6;
+        transform: rotate(180deg); color: #82969a; font-size: 13px; text-align: center;
+      }
+      .sheet-foot { margin-top: 14px; color: #82969a; font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
+
+      /* ---------- dictation game ---------- */
+      .game-card {
+        background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+        box-shadow: var(--shadow); padding: 28px; max-width: 680px; margin: 0 auto;
+      }
+      .game-intro { text-align: center; padding: 8px 0 4px; }
+      .game-intro p { color: var(--muted); margin: 0 auto 20px; max-width: 30em; }
+      .btn.big { font-size: 18px; padding: 13px 38px; border-radius: 999px; }
+      .progress-track { height: 10px; background: var(--teal-tint); border-radius: 999px; overflow: hidden; }
+      .progress-fill { height: 100%; width: 0; background: var(--teal); border-radius: 999px; transition: width 0.35s ease; }
+      .game-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 14.5px; margin: 10px 2px 22px; font-weight: 500; }
+      .listen-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+      .listen-btn {
+        width: 92px; height: 92px; border-radius: 50%; border: none;
+        background: var(--teal); color: #fff; display: grid; place-items: center;
+        box-shadow: 0 8px 20px rgba(14, 124, 107, 0.35);
+      }
+      .listen-btn svg { width: 40px; height: 40px; }
+      .listen-btn:active { transform: scale(0.96); }
+      .slow-btn {
+        align-self: center; border: 1.5px solid var(--teal); background: var(--teal-tint);
+        color: var(--teal-deep); border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 15px;
+      }
+      .listen-caption { text-align: center; color: var(--muted); font-size: 14px; margin: 12px 0 20px; }
+      .answer-row { display: flex; gap: 10px; max-width: 480px; margin: 0 auto; }
+      .answer-row input {
+        flex: 1; min-width: 0; font-family: "Fredoka", sans-serif; font-size: 26px; font-weight: 500;
+        text-align: center; letter-spacing: 0.04em; padding: 10px 14px;
+        border: 2px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink);
+        outline: none; min-height: 56px;
+      }
+      .answer-row input:focus { border-color: var(--teal); }
+      .answer-row input.right { border-color: var(--good); background: var(--good-tint); }
+      .answer-row input.wrong { border-color: var(--bad); background: var(--bad-tint); }
+      .hint-row { text-align: center; margin-top: 14px; }
+      .hint-btn { background: none; border: none; color: var(--muted); font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; padding: 8px 12px; }
+      .hint-text { color: var(--amber); font-weight: 700; font-size: 16px; }
+      .feedback { min-height: 54px; text-align: center; margin-top: 16px; font-size: 17px; }
+      .feedback .ok { color: var(--good); font-weight: 900; }
+      .feedback .no { color: var(--bad); font-weight: 900; }
+      .feedback .correct-word { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 22px; }
+      .next-row { text-align: center; margin-top: 6px; }
+      .result-score { text-align: center; }
+      .result-score .big-score { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 64px; line-height: 1.1; color: var(--teal); }
+      .result-score p { color: var(--muted); margin: 4px 0 0; }
+      .wrong-book { margin-top: 24px; background: var(--coral-tint); border-radius: 14px; padding: 18px 20px; }
+      .wrong-book h4 { margin: 0 0 4px; font-size: 17px; }
+      .wrong-book .retest { color: var(--muted); font-size: 14.5px; margin: 0 0 12px; }
+      .wrong-book .retest b { color: var(--coral); }
+      .wrong-item {
+        display: flex; align-items: center; gap: 12px; background: var(--card);
+        border-radius: 10px; padding: 8px 14px; margin-top: 8px;
+      }
+      .wrong-item .w { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 20px; }
+      .wrong-item .m { color: var(--muted); font-size: 14.5px; }
+      .wrong-item .speak-btn { width: 38px; height: 38px; }
+      .all-right { margin-top: 24px; background: var(--good-tint); border-radius: 14px; padding: 18px 20px; text-align: center; font-weight: 700; color: var(--good); }
+      .result-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+      .hidden { display: none !important; }
+
+      /* ---------- error clinic ---------- */
+      .error-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .error-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+      .error-card .word { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 27px; }
+      .error-card .meaning { color: var(--muted); font-size: 14.5px; margin-left: 8px; }
+      .error-card .wrong-spelling { margin: 10px 0 2px; font-size: 15px; color: var(--muted); }
+      .error-card .wrong-spelling s { font-family: "Fredoka", sans-serif; font-size: 20px; color: var(--bad); text-decoration-thickness: 2px; }
+      .error-tag {
+        display: inline-block; background: var(--bad-tint); color: var(--bad);
+        font-size: 13.5px; font-weight: 900; border-radius: 999px; padding: 2px 12px; margin: 8px 0 10px;
+      }
+      .error-card p { margin: 0 0 10px; font-size: 15px; }
+      .error-card .drill { background: var(--teal-tint); border-radius: 10px; padding: 10px 14px; font-size: 14.5px; }
+      .error-card .drill b { color: var(--teal-deep); }
+      .error-card .drill .en { font-size: 16px; font-weight: 500; }
+      .timeline {
+        margin-top: 20px; background: var(--card); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px;
+      }
+      .timeline h4 { margin: 0 0 16px; font-size: 17px; }
+      .timeline-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+      .timeline-steps div { position: relative; padding-top: 20px; }
+      .timeline-steps div::before {
+        content: ""; position: absolute; top: 5px; left: 0; width: 12px; height: 12px;
+        border-radius: 50%; background: var(--coral);
+      }
+      .timeline-steps div::after {
+        content: ""; position: absolute; top: 10px; left: 18px; right: -12px;
+        border-top: 2px dashed var(--line);
+      }
+      .timeline-steps div:last-child::after { display: none; }
+      .timeline-steps b { display: block; font-size: 15.5px; }
+      .timeline-steps span { color: var(--muted); font-size: 14px; line-height: 1.55; display: block; margin-top: 2px; }
+
+      /* ---------- parent report ---------- */
+      .report {
+        max-width: 580px; margin: 0 auto; background: var(--card);
+        border: 1px solid var(--line); border-radius: 22px; overflow: hidden; box-shadow: var(--shadow);
+      }
+      .report-head { background: var(--teal); color: #fff; padding: 22px 26px 18px; }
+      .report-head .r-kicker { font-size: 13px; letter-spacing: 0.22em; opacity: 0.85; font-weight: 700; }
+      .report-head h3 { margin: 4px 0 2px; font-size: 23px; font-family: "Noto Serif SC", serif; }
+      .report-head .r-lesson { opacity: 0.92; font-size: 14.5px; }
+      .report-body { padding: 22px 26px 26px; }
+      .stars-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+      .stars { color: var(--amber); font-size: 30px; letter-spacing: 3px; line-height: 1; }
+      .stars .off { color: var(--line); }
+      .stars-note { color: var(--muted); font-size: 14.5px; }
+      .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px 0 6px; }
+      .stat { background: var(--bg); border-radius: 12px; padding: 12px 6px; text-align: center; }
+      .stat .num { font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 27px; line-height: 1.15; color: var(--teal-deep); }
+      .stat .num.coral { color: var(--coral); }
+      .stat .cap { font-size: 13px; color: var(--muted); }
+      .report h5 { font-size: 15.5px; margin: 20px 0 8px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+      .chips span { font-family: "Fredoka", sans-serif; font-weight: 500; font-size: 16px; border-radius: 999px; padding: 3px 14px; }
+      .chips.mastered span { background: var(--good-tint); color: var(--good); }
+      .chips.pending span { background: var(--coral-tint); color: var(--coral); }
+      .parent-ask { background: var(--amber-tint); border-radius: 12px; padding: 14px 18px; margin-top: 20px; font-size: 15px; }
+      .parent-ask b { color: var(--amber); }
+      .parent-ask ul { margin: 6px 0 0; padding-left: 20px; }
+      .teacher-note { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 16px; }
+      .teacher-note .from { color: var(--muted); font-size: 13.5px; }
+      .teacher-note p { margin: 4px 0 0; font-size: 15.5px; }
+
+      /* ---------- closing ---------- */
+      .closing {
+        margin-top: 56px; background: var(--card); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px 28px;
+      }
+      .closing h3 { font-family: "Noto Serif SC", serif; margin: 0 0 8px; font-size: 22px; }
+      .closing p { color: var(--muted); margin: 0 0 6px; }
+      .closing ol { margin: 12px 0 0; padding-left: 22px; }
+      .closing ol li { margin: 6px 0; }
+      footer { margin-top: 34px; text-align: center; color: var(--muted); font-size: 13.5px; }
+
+      @media screen and (max-width: 820px) {
+        .hero { grid-template-columns: 1fr; gap: 18px; padding-top: 28px; }
+        .hero h1 { font-size: 27px; }
+        .flow { grid-template-columns: 1fr 1fr; }
+        .flow div:nth-child(3) { border-left: none; }
+        .flow div:nth-child(n + 3) { border-top: 1px dashed var(--line); }
+        .error-grid { grid-template-columns: 1fr; }
+        .timeline-steps { grid-template-columns: 1fr 1fr; }
+        .sheet { padding: 24px 18px 22px; }
+        .trace-row { grid-template-columns: 92px 1fr; gap: 8px; }
+        .quad .cell { font-size: 27px; padding-top: 16px; }
+        .quad .cell.ghost { display: none; }
+        .dict-row { grid-template-columns: 128px 1fr; gap: 8px; }
+        .stat-grid { grid-template-columns: repeat(2, 1fr); }
+        .game-card { padding: 22px 18px; }
+        .answer-row { flex-direction: column; }
+        .answer-row .btn { justify-content: center; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .progress-fill { transition: none; }
+      }
+
+      /* ---------- print ---------- */
+      @page { size: A4; margin: 14mm 12mm; }
+      @media print {
+        body { background: #fff; padding-bottom: 0; }
+        .wrap { max-width: none; padding: 0; }
+        .hero, .flow, .toc, .sec-head, .sec-sub, .print-bar, .print-banner,
+        #words, #dictation, #clinic, #report, .closing, footer { display: none !important; }
+        section { margin-top: 0; }
+        .sheet {
+          border: none; box-shadow: none; border-radius: 0;
+          padding: 6px 4px; margin: 0; page-break-after: always; break-after: page;
+        }
+        .sheet:last-of-type { page-break-after: auto; break-after: auto; }
+        body.print-trace #sheet-dictation { display: none !important; }
+        body.print-dictation #sheet-trace { display: none !important; }
+        .trace-row, .dict-row { page-break-inside: avoid; break-inside: avoid; }
+        .trace-row { grid-template-columns: 104px 1fr; }
+        .quad .cell { font-size: 27px; padding: 16px 8px 0 10px; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="hero">
+        <div>
+          <span class="sample-badge">样品包 · 示例课</span>
+          <h1>
+            一节课，从词表到家长报告
+            <span class="lesson-en">Unit 1&nbsp; What's he like?</span>
+          </h1>
+          <p class="lede">
+            人教 PEP 五年级上册第一单元，10 个核心词。这一页演示完整闭环：老师建词表 →
+            打印练习纸 / 在线听写 → 错词自动专练 → 一页家长报告。正式版里，词表由老师按课时导入，
+            每一节课都会生成这样一套。
+          </p>
+          <div class="meta-chips">
+            <span>人教 PEP · 五年级上册</span>
+            <span>10 个核心词</span>
+            <span>课后练习约 15 分钟</span>
+            <span>打印 + 在线两种练法</span>
+          </div>
+        </div>
+        <div class="word-cloud" id="wordCloud" aria-hidden="true"></div>
+      </header>
+
+      <div class="flow" aria-label="完整闭环">
+        <div><b><i>1</i>老师建词表</b><p>按课时导入本节词，音标、释义、例句、易错提醒自动补齐。</p></div>
+        <div><b><i>2</i>学生课后练</b><p>打印描红默写，或扫码在线听写，标准发音报词。</p></div>
+        <div><b><i>3</i>错词自动回流</b><p>错词分类归因，生成专练，排进次日和一周后重测。</p></div>
+        <div><b><i>4</i>家长收到报告</b><p>一页看清学了什么、对了几个、回家配合什么。</p></div>
+      </div>
+
+      <nav class="toc" aria-label="本页目录">
+        <a href="#words">① 本节词表</a>
+        <a href="#print">② 打印练习纸</a>
+        <a href="#dictation">③ 在线听写</a>
+        <a href="#clinic">④ 错词专练</a>
+        <a href="#report">⑤ 家长报告</a>
+      </nav>
+
+      <!-- ① 词表 -->
+      <section id="words">
+        <div class="sec-head">
+          <span class="sec-num">01</span>
+          <h2>本节课词表</h2>
+          <span class="audience">老师视角</span>
+        </div>
+        <p class="sec-sub">
+          老师只需导入单词，其余自动生成：音标、中文释义、贴合课文的例句，还有针对每个词的易错提醒。
+          点喇叭可以听标准发音——课堂上投屏带读、课后学生自查都用得上。
+        </p>
+        <div class="word-grid" id="wordGrid"></div>
+      </section>
+
+      <!-- ② 打印练习纸 -->
+      <section id="print">
+        <div class="sec-head">
+          <span class="sec-num">02</span>
+          <h2>打印练习纸</h2>
+          <span class="audience">按课时导出</span>
+        </div>
+        <p class="sec-sub">
+          两张纸，一套练法：先描红建立字形，再默写检验记忆。点下面的按钮选择要打印的纸，
+          然后用浏览器菜单打印或存为 PDF（Ctrl / ⌘ + P），每张纸自动占一页 A4。
+        </p>
+        <div class="print-bar">
+          <button class="btn" type="button" data-print="trace">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            打印描红纸
+          </button>
+          <button class="btn" type="button" data-print="dictation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            打印默写纸
+          </button>
+          <button class="btn ghost" type="button" data-print="all">两张一起打印</button>
+          <span class="print-hint">打印时只会输出练习纸，页面其他内容不会带上。</span>
+        </div>
+        <div class="print-banner" id="printBanner" role="status"></div>
+
+        <article class="sheet" id="sheet-trace" aria-label="描红练习纸">
+          <div class="sheet-head">
+            <div class="sheet-kicker">单 词 描 红</div>
+            <h3>看 · 说 · 盖 · 写 · 查</h3>
+            <div class="sheet-lesson">人教 PEP 五年级上册 · <span class="en">Unit 1&nbsp; What's he like?</span></div>
+          </div>
+          <div class="sheet-meta">
+            <span>姓名 <span class="fill"></span></span>
+            <span>日期 <span class="fill short"></span> 月 <span class="fill short"></span> 日</span>
+            <span>用时 <span class="fill short"></span> 分钟</span>
+          </div>
+          <div class="howto">
+            <b>练法：</b>
+            <span class="step">看</span><span class="arrow">→</span>
+            <span class="step">说</span> 大声读三遍 <span class="arrow">→</span>
+            <span class="step">盖</span> 盖住范字 <span class="arrow">→</span>
+            <span class="step">写</span> 在空格里默写 <span class="arrow">→</span>
+            <span class="step">查</span> 对照检查，错的再写一遍
+          </div>
+          <div id="traceRows"></div>
+          <div class="sheet-foot">
+            <span>描红时注意字母占格：a、c、e、m、n、o、r、s、u、v、w、x、z 只占中间一格。</span>
+            <span>第 1 页 · 描红纸</span>
+          </div>
+        </article>
+
+        <article class="sheet" id="sheet-dictation" aria-label="默写练习纸">
+          <div class="sheet-head">
+            <div class="sheet-kicker">单 词 默 写</div>
+            <h3>看中文，写英文</h3>
+            <div class="sheet-lesson">人教 PEP 五年级上册 · <span class="en">Unit 1&nbsp; What's he like?</span>（顺序已打乱）</div>
+          </div>
+          <div class="sheet-meta">
+            <span>姓名 <span class="fill"></span></span>
+            <span>日期 <span class="fill short"></span> 月 <span class="fill short"></span> 日</span>
+            <span>得分 <span class="fill short"></span> / 10</span>
+          </div>
+          <div class="howto">
+            <b>要求：</b> 不看课本，独立完成。写完自己检查一遍：词尾字母有没有漏？双写字母写对了吗？
+          </div>
+          <div id="dictRows"></div>
+          <div class="answer-key" id="answerKey"></div>
+          <div class="sheet-foot">
+            <span>批改后把错词抄进错词本，明天再默一次。</span>
+            <span>第 2 页 · 默写纸</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- ③ 在线听写 -->
+      <section id="dictation">
+        <div class="sec-head">
+          <span class="sec-num">03</span>
+          <h2>在线听写</h2>
+          <span class="audience">学生课后练</span>
+        </div>
+        <p class="sec-sub">
+          家长不用陪着念词了：孩子点开链接，听标准发音打字拼写，即时判对错。
+          练的是「听音写词」——正是考试里考的那种。下面的听写现在就能玩，10 个词顺序随机。
+        </p>
+        <div class="game-card">
+          <div class="game-intro" id="gameIntro">
+            <p>点播放听发音，在框里拼出这个单词。可以慢速重听，也可以看中文提示。全部答完会生成错词本，并排好重测时间。</p>
+            <button class="btn big" type="button" id="startBtn">开始听写 · 共 10 词</button>
+          </div>
+
+          <div id="gamePlay" class="hidden">
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="game-meta">
+              <span id="progressText">第 1 / 10 题</span>
+              <span id="scoreText">已对 0 题</span>
+              <span id="timerText">00:00</span>
+            </div>
+            <div class="listen-row">
+              <button class="listen-btn" type="button" id="playBtn" aria-label="播放发音">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
+              </button>
+              <button class="slow-btn" type="button" id="slowBtn">慢速听一遍</button>
+            </div>
+            <p class="listen-caption">听发音，拼出这个单词（可以重复听）</p>
+            <form class="answer-row" id="answerForm" autocomplete="off">
+              <input id="answerInput" type="text" inputmode="latin" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="type the word…" aria-label="输入你听到的单词" />
+              <button class="btn" type="submit" id="checkBtn">检查</button>
+            </form>
+            <div class="hint-row">
+              <button class="hint-btn" type="button" id="hintBtn">想不起来？看中文提示</button>
+              <span class="hint-text hidden" id="hintText"></span>
+            </div>
+            <div class="feedback" id="feedback" aria-live="polite"></div>
+            <div class="next-row">
+              <button class="btn big hidden" type="button" id="nextBtn">下一题</button>
+            </div>
+          </div>
+
+          <div id="gameResult" class="hidden">
+            <div class="result-score">
+              <div class="big-score" id="finalScore">10 / 10</div>
+              <p id="finalNote"></p>
+            </div>
+            <div id="resultDetail"></div>
+            <div class="result-actions">
+              <button class="btn ghost" type="button" id="retryBtn">再练一轮（全部 10 词）</button>
+              <button class="btn hidden" type="button" id="retryWrongBtn">只练错词</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ④ 错词专练 -->
+      <section id="clinic">
+        <div class="sec-head">
+          <span class="sec-num">04</span>
+          <h2>错词专练</h2>
+          <span class="audience">每个学生一份</span>
+        </div>
+        <p class="sec-sub">
+          假设一位学生这次听写错了 3 个词。系统不只是把错词列出来，而是先判断「错在哪一类」，
+          再给针对性的练法——正式版里，这张专练单会按每个学生自己的错词自动生成，也可以打印带回家。
+        </p>
+        <div class="error-grid">
+          <article class="error-card">
+            <span class="word">strict</span><span class="meaning">严格的</span>
+            <p class="wrong-spelling">学生写成 <s>stric</s></p>
+            <span class="error-tag">词尾 -ct 漏写 t</span>
+            <p>词尾两个辅音挤在一起，听的时候 t 很容易被吞掉，写的时候就漏了。</p>
+            <div class="drill"><b>针对练法：</b>拆开读 <span class="en">stri-ct</span>，读到词尾时手指点两下桌面强调 <span class="en">c-t</span>；描红 3 遍后盖住默写，默对才算过。</div>
+          </article>
+          <article class="error-card">
+            <span class="word">polite</span><span class="meaning">有礼貌的</span>
+            <p class="wrong-spelling">学生写成 <s>poliet</s></p>
+            <span class="error-tag">字母顺序颠倒</span>
+            <p>词认识、音也对，但 <span class="en">i</span> 和 <span class="en">e</span> 的位置记反了——这是没按音节记词的典型表现。</p>
+            <div class="drill"><b>针对练法：</b>按音节拆 <span class="en">po-lite</span>，先记后半截 <span class="en">lite</span>（和 <span class="en">light</span> 的音一样）；用字母卡摆一遍顺序，再默写。</div>
+          </article>
+          <article class="error-card">
+            <span class="word">helpful</span><span class="meaning">有帮助的</span>
+            <p class="wrong-spelling">学生写成 <s>helpfull</s></p>
+            <span class="error-tag">后缀 -ful 双写 l</span>
+            <p>把 <span class="en">full</span>（满的）直接拼了上去。做后缀时 <span class="en">-ful</span> 只保留一个 l。</p>
+            <div class="drill"><b>针对练法：</b>记住口诀「后缀 ful，一个 l 就够」；连带复习同类词 <span class="en">careful、useful、beautiful</span>，四个一起默。</div>
+          </article>
+        </div>
+        <div class="timeline">
+          <h4>这 3 个错词接下来怎么安排</h4>
+          <div class="timeline-steps">
+            <div><b>当天订正</b><span>按上面的练法各练一遍，默对为止，不罚抄。</span></div>
+            <div><b>次日重测</b><span>3 个错词混进明天的练习里再听写一次，家长不用操心排期。</span></div>
+            <div><b>下节课开头 5 分钟</b><span>老师带全班快速过一遍各自的错词，错得多的词重点讲。</span></div>
+            <div><b>一周后抽测</b><span>隔一周再测一次，还对，才算真正记住，从错词本里划掉。</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ⑤ 家长报告 -->
+      <section id="report">
+        <div class="sec-head">
+          <span class="sec-num">05</span>
+          <h2>家长报告</h2>
+          <span class="audience">课后自动生成</span>
+        </div>
+        <p class="sec-sub">
+          每节课后自动生成一页，发到家长微信里。家长不用问孩子「今天学了啥」，
+          一眼看到进度和需要配合的事——这也是老师续费和转介绍时最有力的证据。下面是示例数据。
+        </p>
+        <article class="report" aria-label="家长报告示例">
+          <div class="report-head">
+            <div class="r-kicker">课 后 报 告 · 示例</div>
+            <h3>小明同学的单词练习</h3>
+            <div class="r-lesson">人教 PEP 五年级上册 · <span class="en">Unit 1 What's he like?</span></div>
+          </div>
+          <div class="report-body">
+            <div class="stars-row">
+              <span class="stars" aria-label="四星，共五星">★★★★<span class="off">★</span></span>
+              <span class="stars-note">本节表现：很好，3 个词还需要巩固</span>
+            </div>
+            <div class="stat-grid">
+              <div class="stat"><div class="num">10</div><div class="cap">本节新词</div></div>
+              <div class="stat"><div class="num">7<span style="font-size:17px;color:var(--muted)"> / 10</span></div><div class="cap">听写得分</div></div>
+              <div class="stat"><div class="num coral">3</div><div class="cap">错词（已排重测）</div></div>
+              <div class="stat"><div class="num">12<span style="font-size:17px;color:var(--muted)"> 分钟</span></div><div class="cap">练习用时</div></div>
+            </div>
+            <h5>已经掌握（7 个）</h5>
+            <div class="chips mastered">
+              <span>old</span><span>young</span><span>funny</span><span>kind</span>
+              <span>hard-working</span><span>clever</span><span>shy</span>
+            </div>
+            <h5>待巩固（3 个，已生成专练）</h5>
+            <div class="chips pending">
+              <span>strict 严格的</span><span>polite 有礼貌的</span><span>helpful 有帮助的</span>
+            </div>
+            <div class="parent-ask">
+              <b>请家长配合（约 3 分钟）：</b>
+              <ul>
+                <li>明晚提醒孩子打开练习链接，完成 3 个错词的重测，不用您念词。</li>
+                <li>可以随口问一句：<span class="en">"What's your maths teacher like?"</span> 鼓励他用 <span class="en">strict / kind</span> 回答。</li>
+              </ul>
+            </div>
+            <div class="teacher-note">
+              <span class="from">老师的话</span>
+              <p>小明这节课听写进步明显，<span class="en">hard-working</span> 这种长词都写对了。3 个错词都是小毛病（漏字母、顺序反），已经安排了针对练习，下节课开头会再检查。继续保持！</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <div class="closing">
+        <h3>这是样品，正式版长这样</h3>
+        <p>
+          上面整套内容只用了这一节示例课。正式版里，老师把每节课的词表粘贴或拍照导入，
+          系统自动生成同样的五件套；学生的听写结果自动汇总，错词专练和家长报告不用老师动手。
+          一节课的词表积累下来，就是老师自己的课程资产——之后也能打包卖给家长自学、或卖给其他老师。
+        </p>
+        <p style="margin-top:14px"><b style="color:var(--ink)">想请你确认三件事：</b></p>
+        <ol>
+          <li>一节课 10 个词的量合适吗？你平时一节课大概布置多少个词？</li>
+          <li>打印纸的版式（描红 + 默写）合不合你的习惯？要不要加造句、选词填空？</li>
+          <li>家长报告里，哪些信息你觉得多余、哪些还想加上？</li>
+        </ol>
+      </div>
+
+      <footer>一节课样品包 · 示例课：人教 PEP 五年级上册 Unit 1 What's he like? · 内容为演示用途</footer>
+    </div>
+
+    <script>
+      var WORDS = [
+        { word: "old", phonetic: "/əʊld/", meaning: "年老的；旧的", example: "My grandpa is old, but he is strong.", exampleCn: "爷爷年纪大了，但身体很强壮。", tip: "结尾 -ld 一起读，别漏掉 d。" },
+        { word: "young", phonetic: "/jʌŋ/", meaning: "年轻的", example: "Our art teacher is young.", exampleCn: "我们的美术老师很年轻。", tip: "ou 发 /ʌ/，别按字母逐个拼。" },
+        { word: "funny", phonetic: "/ˈfʌni/", meaning: "滑稽的；好笑的", example: "He is funny. He makes us laugh.", exampleCn: "他很滑稽，总逗我们笑。", tip: "中间双写 n，结尾是 y 不是 i。" },
+        { word: "kind", phonetic: "/kaɪnd/", meaning: "亲切的；友好的", example: "Miss White is kind to us.", exampleCn: "怀特老师对我们很亲切。", tip: "i 发 /aɪ/；别和 king（国王）混。" },
+        { word: "strict", phonetic: "/strɪkt/", meaning: "严格的", example: "Our maths teacher is strict.", exampleCn: "我们的数学老师很严格。", tip: "词尾 -ct，t 不能漏。" },
+        { word: "polite", phonetic: "/pəˈlaɪt/", meaning: "有礼貌的", example: "He is polite. He always says \"please\".", exampleCn: "他很有礼貌，总是说“请”。", tip: "重音在 lite，i 在 t 前面。" },
+        { word: "hard-working", phonetic: "/ˌhɑːd ˈwɜːkɪŋ/", meaning: "工作努力的", example: "My mum is hard-working.", exampleCn: "我妈妈工作很努力。", tip: "中间有连字符 -，别漏。" },
+        { word: "helpful", phonetic: "/ˈhelpfl/", meaning: "有帮助的；乐于助人的", example: "He is helpful at home.", exampleCn: "他在家经常帮忙。", tip: "后缀 -ful 只有一个 l。" },
+        { word: "clever", phonetic: "/ˈklevə(r)/", meaning: "聪明的", example: "The clever boy can answer it.", exampleCn: "这个聪明的男孩能回答它。", tip: "结尾是 -er，不是 -or。" },
+        { word: "shy", phonetic: "/ʃaɪ/", meaning: "羞怯的；怕羞的", example: "She is shy. She doesn't talk much.", exampleCn: "她很害羞，不太爱说话。", tip: "sh 发 /ʃ/，y 发 /aɪ/。" }
+      ];
+      /* 默写纸顺序（打乱） */
+      var DICT_ORDER = ["young", "strict", "clever", "polite", "funny", "shy", "old", "helpful", "kind", "hard-working"];
+      function byWord(w) {
+        for (var i = 0; i < WORDS.length; i++) if (WORDS[i].word === w) return WORDS[i];
+        return null;
+      }
+      var SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>';
+
+      /* ---------- 发音 ---------- */
+      var enVoice = null;
+      function pickVoice() {
+        if (!("speechSynthesis" in window)) return;
+        var voices = window.speechSynthesis.getVoices();
+        for (var i = 0; i < voices.length; i++) {
+          if (/^en[-_]US/i.test(voices[i].lang)) { enVoice = voices[i]; return; }
+        }
+        for (var j = 0; j < voices.length; j++) {
+          if (/^en/i.test(voices[j].lang)) { enVoice = voices[j]; return; }
+        }
+      }
+      if ("speechSynthesis" in window) {
+        pickVoice();
+        window.speechSynthesis.onvoiceschanged = pickVoice;
+      }
+      function speak(text, rate) {
+        if (!("speechSynthesis" in window)) return false;
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = "en-US";
+        u.rate = rate || 0.85;
+        if (enVoice) u.voice = enVoice;
+        window.speechSynthesis.speak(u);
+        return true;
+      }
+
+      /* ---------- 渲染：词云 / 词卡 / 描红 / 默写 ---------- */
+      document.getElementById("wordCloud").innerHTML = WORDS.map(function (w) {
+        return "<span>" + w.word + "</span>";
+      }).join("");
+
+      document.getElementById("wordGrid").innerHTML = WORDS.map(function (w) {
+        return '<article class="word-card">' +
+          '<div class="top"><span class="word">' + w.word + '</span>' +
+          '<span class="phonetic">' + w.phonetic + '</span>' +
+          '<button class="speak-btn" type="button" data-speak="' + w.word + '" aria-label="听 ' + w.word + ' 的发音">' + SPEAKER_SVG + "</button></div>" +
+          '<p class="meaning">' + w.meaning + "</p>" +
+          '<p class="example"><span class="en">' + w.example + '</span><span class="cn">' + w.exampleCn + "</span></p>" +
+          '<p class="tip"><b>易错提醒</b>　' + w.tip + "</p>" +
+          "</article>";
+      }).join("");
+
+      document.getElementById("traceRows").innerHTML = WORDS.map(function (w, i) {
+        return '<div class="trace-row">' +
+          '<div class="label"><span class="no">' + (i + 1) + ".</span>" + w.meaning +
+          "<small>" + w.phonetic + "</small></div>" +
+          '<div class="quad"><div class="cells">' +
+          '<span class="cell">' + w.word + "</span>" +
+          '<span class="cell ghost">' + w.word + "</span>" +
+          '<span class="cell ghost second">' + w.word + "</span>" +
+          '<span class="cell blank"></span>' +
+          "</div></div></div>";
+      }).join("");
+
+      document.getElementById("dictRows").innerHTML = DICT_ORDER.map(function (name, i) {
+        var w = byWord(name);
+        return '<div class="dict-row">' +
+          '<div class="prompt"><span class="no">' + (i + 1) + ".</span>" + w.meaning +
+          "<small>" + w.phonetic + "</small></div>" +
+          '<div class="quad"><div class="cells"><span class="cell blank"></span></div></div>' +
+          "</div>";
+      }).join("");
+      document.getElementById("answerKey").textContent =
+        "参考答案（家长核对用）：" + DICT_ORDER.map(function (name, i) { return (i + 1) + ". " + name; }).join("　");
+
+      document.addEventListener("click", function (e) {
+        var btn = e.target.closest ? e.target.closest("[data-speak]") : null;
+        if (btn) speak(btn.getAttribute("data-speak"), 0.8);
+      });
+
+      /* ---------- 打印 ---------- */
+      var banner = document.getElementById("printBanner");
+      var printLabels = { trace: "描红纸", dictation: "默写纸", all: "描红纸 + 默写纸（两页）" };
+      document.querySelectorAll("[data-print]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = btn.getAttribute("data-print");
+          document.body.classList.remove("print-trace", "print-dictation");
+          if (target !== "all") document.body.classList.add("print-" + target);
+          banner.innerHTML = "已选好要打印的：" + printLabels[target] +
+            "。请用浏览器菜单的「打印」或按 Ctrl / ⌘ + P 打印，" +
+            "在打印窗口里也能选「另存为 PDF」——只会输出选中的练习纸。";
+          banner.classList.add("show");
+        });
+      });
+
+      /* ---------- 在线听写 ---------- */
+      var els = {
+        intro: document.getElementById("gameIntro"),
+        play: document.getElementById("gamePlay"),
+        result: document.getElementById("gameResult"),
+        start: document.getElementById("startBtn"),
+        fill: document.getElementById("progressFill"),
+        progressText: document.getElementById("progressText"),
+        scoreText: document.getElementById("scoreText"),
+        timerText: document.getElementById("timerText"),
+        playBtn: document.getElementById("playBtn"),
+        slowBtn: document.getElementById("slowBtn"),
+        form: document.getElementById("answerForm"),
+        input: document.getElementById("answerInput"),
+        checkBtn: document.getElementById("checkBtn"),
+        hintBtn: document.getElementById("hintBtn"),
+        hintText: document.getElementById("hintText"),
+        feedback: document.getElementById("feedback"),
+        nextBtn: document.getElementById("nextBtn"),
+        finalScore: document.getElementById("finalScore"),
+        finalNote: document.getElementById("finalNote"),
+        resultDetail: document.getElementById("resultDetail"),
+        retryBtn: document.getElementById("retryBtn"),
+        retryWrongBtn: document.getElementById("retryWrongBtn")
+      };
+      var queue = [], idx = 0, correctCount = 0, wrongWords = [], answered = false;
+      var startTime = 0, timerId = null;
+
+      function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+      function fmtTime(sec) {
+        var m = Math.floor(sec / 60), s = sec % 60;
+        return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+      }
+      function fmtDate(d) {
+        var week = ["日", "一", "二", "三", "四", "五", "六"];
+        return (d.getMonth() + 1) + "月" + d.getDate() + "日（周" + week[d.getDay()] + "）";
+      }
+      function startGame(words) {
+        queue = shuffle(words);
+        idx = 0; correctCount = 0; wrongWords = [];
+        els.intro.classList.add("hidden");
+        els.result.classList.add("hidden");
+        els.play.classList.remove("hidden");
+        startTime = Date.now();
+        clearInterval(timerId);
+        timerId = setInterval(function () {
+          els.timerText.textContent = fmtTime(Math.floor((Date.now() - startTime) / 1000));
+        }, 500);
+        els.timerText.textContent = "00:00";
+        showQuestion();
+      }
+      function showQuestion() {
+        answered = false;
+        var w = queue[idx];
+        els.fill.style.width = Math.round((idx / queue.length) * 100) + "%";
+        els.progressText.textContent = "第 " + (idx + 1) + " / " + queue.length + " 题";
+        els.scoreText.textContent = "已对 " + correctCount + " 题";
+        els.input.value = "";
+        els.input.className = "";
+        els.input.disabled = false;
+        els.checkBtn.disabled = false;
+        els.feedback.innerHTML = "";
+        els.nextBtn.classList.add("hidden");
+        els.hintText.classList.add("hidden");
+        els.hintBtn.classList.remove("hidden");
+        els.hintText.textContent = "中文提示：" + w.meaning;
+        els.input.focus();
+        setTimeout(function () { speak(w.word, 0.85); }, 250);
+      }
+      function checkAnswer() {
+        if (answered) return;
+        var w = queue[idx];
+        var given = els.input.value.trim().toLowerCase().replace(/\s+/g, "-");
+        if (!given) { els.input.focus(); return; }
+        answered = true;
+        els.input.disabled = true;
+        els.checkBtn.disabled = true;
+        if (given === w.word) {
+          correctCount++;
+          els.input.className = "right";
+          els.feedback.innerHTML = '<span class="ok">答对了！</span> <span class="correct-word">' + w.word + "</span>　" + w.meaning;
+          speak(w.word, 0.85);
+        } else {
+          wrongWords.push(w);
+          els.input.className = "wrong";
+          els.feedback.innerHTML = '<span class="no">还差一点。</span>正确拼写是 <span class="correct-word">' + w.word + "</span>　" + w.meaning + "<br><span style=\"color:var(--muted);font-size:14.5px\">" + w.tip + "</span>";
+          speak(w.word, 0.6);
+        }
+        els.scoreText.textContent = "已对 " + correctCount + " 题";
+        els.fill.style.width = Math.round(((idx + 1) / queue.length) * 100) + "%";
+        els.nextBtn.textContent = idx + 1 >= queue.length ? "看结果" : "下一题";
+        els.nextBtn.classList.remove("hidden");
+        els.nextBtn.focus();
+      }
+      function showResult() {
+        clearInterval(timerId);
+        var usedSec = Math.max(1, Math.round((Date.now() - startTime) / 1000));
+        els.play.classList.add("hidden");
+        els.result.classList.remove("hidden");
+        els.finalScore.textContent = correctCount + " / " + queue.length;
+        var note = "用时 " + fmtTime(usedSec) + "。";
+        if (wrongWords.length === 0) note += "全部答对，这节课的词都记住了！";
+        else if (correctCount >= queue.length * 0.7) note += "很不错，错的词已经收进错词本。";
+        else note += "没关系，错词专练就是为这种情况准备的。";
+        els.finalNote.textContent = note;
+        if (wrongWords.length === 0) {
+          els.resultDetail.innerHTML = '<div class="all-right">错词本是空的 —— 一周后系统会再抽测一次，确认记得牢。</div>';
+          els.retryWrongBtn.classList.add("hidden");
+        } else {
+          var tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+          var nextWeek = new Date(); nextWeek.setDate(nextWeek.getDate() + 7);
+          els.resultDetail.innerHTML =
+            '<div class="wrong-book"><h4>错词本（' + wrongWords.length + ' 个）</h4>' +
+            '<p class="retest">已自动排好重测：<b>' + fmtDate(tomorrow) + '</b> 先重测一次，<b>' + fmtDate(nextWeek) + "</b> 再抽测确认。家长不用记日期，到时候打开链接就能练。</p>" +
+            wrongWords.map(function (w) {
+              return '<div class="wrong-item"><span class="w">' + w.word + '</span><span class="m">' + w.meaning + "</span>" +
+                '<button class="speak-btn" type="button" data-speak="' + w.word + '" aria-label="听 ' + w.word + ' 的发音">' + SPEAKER_SVG + "</button></div>";
+            }).join("") + "</div>";
+          els.retryWrongBtn.classList.remove("hidden");
+          els.retryWrongBtn.textContent = "只练错词（" + wrongWords.length + " 个）";
+        }
+      }
+      els.start.addEventListener("click", function () { startGame(WORDS); });
+      els.retryBtn.addEventListener("click", function () { startGame(WORDS); });
+      els.retryWrongBtn.addEventListener("click", function () { startGame(wrongWords.slice()); });
+      els.playBtn.addEventListener("click", function () { speak(queue[idx].word, 0.85); });
+      els.slowBtn.addEventListener("click", function () { speak(queue[idx].word, 0.5); });
+      els.hintBtn.addEventListener("click", function () {
+        els.hintText.classList.remove("hidden");
+        els.hintBtn.classList.add("hidden");
+      });
+      els.form.addEventListener("submit", function (e) { e.preventDefault(); checkAnswer(); });
+      els.nextBtn.addEventListener("click", function () {
+        idx++;
+        if (idx >= queue.length) showResult();
+        else showQuestion();
+      });
+    </script>
+  </body>
+</html>
