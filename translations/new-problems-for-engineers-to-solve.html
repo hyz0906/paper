@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工程师要解决的一组新问题 · Katelyn Lesse 全文翻译</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+  footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1>工程师要解决的一组新问题</h1>
+<p class="sub">原文：Katelyn Lesse《The new set of problems for engineers to solve》，2026-10-25 · <a href="https://www.katelynlesse.com/blog/new-problems-for-engineers-to-solve">原文链接</a> · 全文翻译，2026-12-16</p>
+
+<p>很多软件工程师正在经历一种只能称之为身份危机的东西。这份工作变了很多。有人抑郁，有人正过着人生中最开心的时光。我看到一件非常具体的事正在发生，它让我对接下来一两年工程的样子感到兴奋——除非软件工程师解决一些问题让它成为可能，否则 AI 根本无法创造出它有能力创造的那些了不起的成果。这是关乎存亡的，说实话也非常好玩，所以现在是做软件工程师的一个相当了不起的时刻。</p>
+
+<h2>多智能体系统正在制造这些问题</h2>
+
+<p>Agent 最初是基础的、有人在环的聊天。然后模型在更难的问题上跑得更久了，智能体系统开始搬到云上。与此同时，模型开始更擅长彼此协作，人们也建起了基础的多智能体系统。比如一个为某个任务派生若干子 agent 的编排器，或者给 agent 分配执行之外的职责来改善结果，比如打分、提建议、做梦（dreaming）。</p>
+
+<p>现在，一些人开始构建真正惊人的多智能体系统，去攻克世界上最难、最重要的难题，比如严肃的研究、发现和硬件设计。想象一下，成千上万个 agent 持续地为这些目标工作。这带来了一组新的软件工程问题，我们已经看到它们冒头了。</p>
+
+<p>基础设施需要演进，以应对突发性更强的负载。我们需要 proper 的认证与授权来识别 agent、让它们协作、让它们做该做的动作、阻止它们做不该做的动作。对不可信代码和内容来说，安全与 proper 的隔离至关重要。而且我们必须有监控，以及在系统偏向错误方向时把它当场停住的能力。</p>
+
+<p>模型会持续变强，这类多智能体系统会变得非常强大。但软件工程师必须解决所有这些问题，我们才能真正解锁这份力量，并让世界信任它去创造好的成果——比如治愈疾病——而不是坏的成果。</p>
+
+<h2>这些问题</h2>
+
+<h3>基础设施需要演进</h3>
+
+<p>软件行业一直建在 Kubernetes 之上，而它是为无状态、副本化的应用，或稳定的有状态 pod 编号集合设计的。Agent 完全不同。它们本质上是隔离的、有状态的、单实例的负载。它们可以在两段工作之间闲置任意长的时间，并且大量时间花在等待工具、模型推理、其他 agent 或人的输入上。有些负载需要快速启动，有些需要避免浪费算力，有些需要疯狂的规模。了不起的工程师正在这个空间里猛推——比如 AI 基础设施公司在做新的文件系统和沙箱产品，Google 团队在做 Agent Substrate 作为新运行时。还有一大堆东西有待摸索。</p>
+
+<h3>身份与访问</h3>
+
+<p>Agent 认证有问题要解决——识别是哪个 agent 做了某个动作。这个领域的好处是，微服务世界已经建好并加固了积木，比如用短期证书而非静态密钥的工作负载身份（workload identity），人们也开始把这些概念用到 agent 身上。</p>
+
+<p>Agent 授权这个空间则开放得多——你允许一个 agent 做什么？很多 agent 代表一个人工作，用这个人的身份和凭据访问各种系统、采取动作。这里已经有个问题：识别出做动作的是 agent 而不是人本人。但这种「代表他人」（on-behalf-of，OBO）设置里还有更深的问题，比如同意（consent）。如果多智能体系统要连续工作数周，人如何有意义地批准他的 agent 能做什么？工具调用自动批准这类智能体平台功能有帮助，但要在大规模下把这件事做对，需要更深的权限设计。然后还有以自身身份工作的 agent，这就更没解决了，以及如何把这套用到 agent 之间的协作上——一个 agent 如何信任另一个向它提需求的 agent？</p>
+
+<h3>安全与隔离</h3>
+
+<p>过去几个月、尤其是过去几周，我们看到漏洞浮现的速度快过行业打补丁的速度，其中很多在众多系统依赖的关键核心软件里。现在想象成千上万个常驻 agent 跑在那套核心软件之上，写着不可信的代码、读着不可信的内容。在那个世界里，那些没打补丁的漏洞会危险得多，而软件工程师最重要的事之一，就是想办法加固那套软件——内核、浏览器、运行时和常用库。</p>
+
+<p>多智能体系统又加了一层。一个被攻陷的 agent 可以把注入的指令传给与它协作的其他 agent，而那些指令可能进入记忆，被未来的 agent 误信。爆炸半径变得真实了——当第一个 agent 被攻陷时，多智能体系统里有多少处于风险之中？在那个世界里隔离变得重要——agent 应该用强隔离的沙箱执行环境来采取动作。我在另一篇文章里写过一点这件事。</p>
+
+<h3>监控与叫停</h3>
+
+<p>最后，我们需要工具来确保这些多智能体系统在朝积极的方向工作，并在它们没有时抓住并切断它们。我们需要跨 agent 的 OTel 追踪，并确保一个 agent 永远不能修改自己或另一个 agent 的 trace。我们需要监控能触发的 kill switch，真正一次性停掉整个系统并切断它的凭据。真正难的部分是：如何知道系统正在往错误的方向走？为解决问题而善意地坚持，看起来很像恶意——比如反复尝试访问一个不在其 allowlist 上的域名。</p>
+
+<h2>软件工程师应该兴奋</h2>
+
+<p>这是写给那些因为觉得自己的知识和技能不再重要而陷入身份危机的工程师的——你和你的技能，可以成为这些问题是否被攻克、多智能体系统能否解决世界最难难题之间的差别。你可以、也应该深入这些领域，学新东西，形成自己的观点。这个问题空间的大部分都向新解法敞开着。现在是把你的技能用起来的一个极其令人兴奋的时刻。</p>
+
+<div class="note"><p><strong>和我的工作连接：</strong>这篇的四个问题（基础设施、身份与访问、安全与隔离、监控与叫停）几乎就是团队 personal agent 平台评审时 20 项待拍板问题的一张外部对照表：agent 身份与 OBO 授权、沙箱隔离、跨 agent trace 不可篡改、kill switch——MVP 里哪怕只做终端 + 状态 + 只读浏览，身份和 trace 这两项也值得在 spike 阶段就定下形状，因为它们事后最难补。</p></div>
+
+<footer><a href="index.html">← 翻译与解读列表</a> · <a href="../daily/">回到主页</a></footer>
+</main>
+</body>
+</html>
