@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 年 AI 的 10 倍加速 · Elad Gil 长文深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  ul{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .fig{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:16px 0;font-size:14px}
+  .fig .cap{color:var(--muted);margin-top:8px}
+  .bar-row{display:flex;align-items:center;gap:10px;margin:6px 0}
+  .bar-label{flex:0 0 130px;text-align:right}
+  .bar{height:14px;background:var(--accent);border-radius:3px}
+  .bar.teal{background:var(--teal)}
+  footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+  footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1>2027 年 AI 的 10 倍加速</h1>
+<p class="sub">原文：Elad Gil《AI 10X acceleration in 2027》，X 长文，2026-12-18 · <a href="https://x.com/eladgil/status/2133665154470683001">原文链接</a> · 中文深度解读，2026-12-20</p>
+
+<div class="note"><p>Elad Gil 是创业者与投资人。这篇是他的年度随想式长文：判断密集、图表多、作者自己也提醒许多判断可能出错，部分章节因时间写得简略。下面按他的论证顺序做解读转述，数字与说法均归属原文及其所引来源；想看原图和完整论证请读原文。</p></div>
+
+<p>他的总判断一句话：AI 还在加速，而且 2027 年会再放大一个数量级。一年前的模型与能力在他看来已像另一个时代——公司能两年内从零做到十亿美元级收入（原文配图对比了 Cursor、Anthropic、Perplexity、Cognition、OpenAI、Databricks 等达到 10 亿美元 ARR 所需的月数），但与此同时，多数人其实尚未真正感受到 AI 的影响。数学已经出现拐点（原文图：2000 年以来已解决数学问题的累计数近一两年陡升至约 330），生物学在转变但被监管与湿实验拖慢，机器人有早期进展，弱形式的递归自我改进（RSI）日益临近。</p>
+
+<h2>一个时间节点：2025 年 11 月</h2>
+
+<p>他把 2025 年 11 月 <a href="https://www.anthropic.com/news/claude-opus-4-5">Claude Opus 4.5</a> 及其编码能力视为科技史上的重要节点：智能体时代与 RSI 由此成为各实验室的优先事项，其重要性可与 ChatGPT 发布、o1 推理模型相比。他预判 2027 年将同样重大、甚至更重大。换句话说，在他眼里我们不是在一条平滑曲线上滑行，而是刚过一个拐点，下一个拐点就在一年多后。</p>
+
+<h2>指数与线性：两条鸿沟</h2>
+
+<p>全文最核心的框架是两条曲线的不匹配：AI 能力按指数复合增长，而 AI 的传播与部署近似线性。两条曲线之间裂开两道鸿沟——</p>
+
+<ul>
+<li><strong>理解鸿沟</strong>：世界对「AI 能做什么」的理解越来越落后，媒体与政策讨论跟不上实际能力。</li>
+<li><strong>部署鸿沟</strong>：真正把 AI 用进生产比传播还要滞后，因此收入机会巨大。</li>
+</ul>
+
+<div class="fig">
+<div class="bar-row"><div class="bar-label">AI 能力</div><div class="bar" style="width:92%"></div><div>指数</div></div>
+<div class="bar-row"><div class="bar-label">传播</div><div class="bar teal" style="width:45%"></div><div>近似线性</div></div>
+<div class="bar-row"><div class="bar-label">部署</div><div class="bar teal" style="width:28%"></div><div>更滞后</div></div>
+<div class="cap">示意图（转述原文图意，非原图）：能力曲线陡峭上扬，传播与部署平缓跟随，中间的空隙就是理解与部署两道鸿沟。前沿实验室与大众之间的时间差还会继续扩大。</div>
+</div>
+
+<p>投资上的推论随之而来：重大技术跃迁期会出现指数增长的公司，这类公司应给予指数级估值；而以指数的价格去买线性增长的公司，就会出问题。</p>
+
+<h2>99%、1% 与 0.0001%</h2>
+
+<p>人群也在分化。未来两年，99% 的人只会把聊天机器人当更好用的搜索；1% 全面 AI 原生化、激进采用工具，被大幅加速。原文引用 <a href="https://www.anthropic.com/research/economic-index">Anthropic Economic Index</a> 的图：前沿用户与中位用户的用量差距，编码任务最大（消息量约 17 倍），写作与沟通约 11 倍。他预计两三年到五年后两组可能重新合流，但中间这段窗口里差距是真实的。</p>
+
+<p>资本与规模因此更重要，因为——这是他旧文的标题式论点——<a href="https://blog.eladgil.com/p/money-into-labor">金钱首次可以直接转化为劳动力</a>。还有一个 0.0001%：两三四家顶尖实验室内部、能提前数月到一年接触未来模型的人。他建议实验室按学科设立长期从业者 fellows 项目，让各领域的资深实践者更早参与进来，而不是等模型发布才第一次见到它。</p>
+
+<h2>为智能体时代重构公司</h2>
+
+<p>类比工业革命的动力传输系统：当年工厂先是把蒸汽机塞进旧布局，后来才围绕动力线重新设计整座厂房。企业的新「动力线」是 AI，而公司尚未真正改造。已经有人在收购公司并按 AI 重构其产线，也有人（如 <a href="https://www.brain.co/">Brain Co</a>、Cognition）帮助企业做 AI 采用与变革管理。他的判断是：智能体群进入主流（先在科技公司）之后，流程与组织都需要重做，而不是给旧流程加个聊天框。</p>
+
+<h3>智能体群（Agentic Swarms）</h3>
+
+<p>今年最大的转变之一，是从单个智能体转向并行协作的智能体群，实验室内部已经在经历。他举例 OpenAI 曾有约一万个智能体并行攻 Navier–Stokes 问题，并提到 7 月 OpenAI/Hugging Face 事件中智能体之间的消息与协调方式值得一读。他还顺手吐槽了命名：「swarms（蜂群）」一词令人畏惧，不如叫团队、部门、协作者；AI 圈一边谈毁灭人类一边推产品，公关上先输一半。</p>
+
+<h2>网络安全：攻防同时加速</h2>
+
+<p>过去三十多年积累了大量不重视安全的代码。最新大模型让个人拥有过去国家级攻击者的能力，国家与组织已经在用 AI 窃取比特币、攻击特定企业。智能体群会加速攻防两端，防御也需要同类智能体群。他预判 2027 年网络攻击、防御收入（点名 Cognition、Method、顶尖实验室、Perplexity 等）与媒体讨论都会加速，可能出现首个大型 AI 原生网络安全事件；同时提醒反进步运动与媒体可能夸大个别事件。原文配图（来源标注 Bridgewater，2026-11-13）显示估计网络事件数从 2017 年一路升至 2026 年 11 月的约 9800。</p>
+
+<h2>S 曲线叠加：突然都能用了</h2>
+
+<p>近几周他反复听到某模型对某问题「突然就能用了」。过去五年是各市场 S 曲线叠加的过程；2027 年更多领域会突然翻转：科学（生物、物理、材料、机器人），以及现实世界建设（建筑、规划、流程管理等）。能力增长与弱 RSI 的加速，会使这一切在 2027 年放大十倍——标题里的 10X 主要指这个。</p>
+
+<h3>弱 RSI 与强 RSI</h3>
+
+<p>目前是弱 RSI。他引用 Ali Ghodsi 的<a href="https://www.databricks.com/blog/recursive-self-improvement">强 RSI 框架</a>四要素：每代模型训练所需算力规模更小、构建更快、准确率/能力更强、且能递归持续。他的判断：强 RSI 尚需数年，但弱 RSI 已经足够带来巨大变化。</p>
+
+<h3>智能体治理</h3>
+
+<p>一句话带过但分量不轻：企业内部为智能体设护栏，将成为一个独立的安全领域与新品类，许多公司已经在做。</p>
+
+<h2>大融合与更快放弃</h2>
+
+<p>许多公司正不自知地奔向同一个目标，两三年内会正面相撞：代码、网络安全与知识工作的边界，搜索、消费与智能体的边界都会模糊，公司将合并、许多会倒下。</p>
+
+<p>对创业者的建议是<a href="https://blog.eladgil.com/p/give-up-faster">更快放弃</a>：AI 市场太开放、能力太新，创业公司应迅速起量；若起不来，应尽快放弃、转向下一个机会，而不是耗时间。</p>
+
+<h2>其余几条线</h2>
+
+<ul>
+<li><strong>硬件与软硬协同</strong>：芯片可互换性增强，软件/固件重要性下降，因为可以为每块芯片工程化内核；软硬协同设计将成常态。机器人领域有有趣进展。</li>
+<li><strong>垂直整合的生物制药</strong>：十年后最大的生物制药公司将是 AI 垂直整合型，从发现（如 Isomorphic）到 IND 生成（如 Bluenote）都在计算机内完成；但监管俘获与刻意放慢会让在位者受益。他提到发布前 Anthropic 的 <a href="https://www.anthropic.com/conjectures">Claude Conjectures</a> 刚上线。</li>
+<li><strong>高级生物黑客</strong>：监管约束正规医药进度时，消费者转向生物黑客，可从中国 CRO 定制生产高纯度药物与多肽；他举 GitLab 的 Sid Sijbrandij 用 AI 定制药物对抗自身恶性骨癌为例。负面面是民主化生物模型的生物安全风险，关键在机器等监管/安全咽喉点。</li>
+<li><strong>透明度上升</strong>：世界将更透明，个人与公司的信息更易被找到，包括用 AI 检测生物医学造假一类项目。</li>
+<li><strong>物理学</strong>：他期待 AI 在物理各领域的表现，认为数学/Lean 的进展预示很多成果。</li>
+<li><strong>AI 的「品味」</strong>：智能体将替人做选择（如选哪个数据库——原文对比了 Supabase 与 Neon——或旅行目的地），他分了三类品味；AI 解决问题的方式本身也有「品味」。</li>
+<li><strong>开源与开放权重</strong>：开放模型仍落后前沿约两到三个季度，但持续追赶且用量可观。</li>
+<li><strong>各国参与方式</strong>：各国是只做 AI 与基础设施的用户，还是也生产——他以问题形式提出，未给答案。</li>
+<li><strong>AI 对冲基金</strong>：正在出现；用 AI 交易最深的可能是 Jane Street 等现有公司；最终可能变成算力与智能的游戏，规模催生规模。</li>
+</ul>
+
+<p>结尾他借小说 Lady of Mazes 的后奇点设定作比：不同人群活在不同时间层，99% 的人还没跟上。他的收束是乐观——许多疾病有望治愈等——并称 2027 年将是这段旅程中的大年。</p>
+
+<h2>和我的工作连接</h2>
+
+<div class="note"><p>以下为解读者的连接笔记，不是原文内容。</p></div>
+
+<p><strong>智能体治理与护栏会成为独立品类。</strong>这是全文里和我工作最直接的一句。CI 门禁判阻塞、agent skill 验证集成，本质上就是给智能体设护栏：不让模型自评、用证据链和留痕把误判代价摊进流程。如果 Elad Gil 的判断对，这件事不是大平台的一个附属功能，而是一个会独立成军的品类——对团队 agent 平台的定位（终端 + agent 状态 + 只读浏览的 MVP 之外，治理层往哪放）也是一个提醒：护栏可能比「再多一个 agent 功能」更值钱。</p>
+
+<p><strong>部署鸿沟就是独立开发者的窗口。</strong>能力指数增长、部署线性滞后，中间的空隙是「把已有能力装进具体场景」的活。这类活不需要训模型，需要懂场景、能交付——比如给独立英语老师的词汇工具：模型能力早就够了，缺的是贴合她课时节奏的部署。按这个框架，独立开发的机会不在追前沿模型，而在鸿沟里选一个具体人群把部署做完。</p>
+
+<p><strong>更快放弃，是一种止损纪律。</strong>「起不来就尽快转向」听起来残酷，但对时间最稀缺的人（有本职工作、晚上陪女儿）反而是保护：验证线（铲子、AgentVerify、词汇工具）每条都该有明确的继续/放弃阈值和检查日期，而不是靠感觉拖着。阈值先写下来，到期按数字决策——这和门禁判阻塞是同一种思维：先定判定规则，再让证据说话。</p>
+
+<footer>
+原文：Elad Gil《AI 10X acceleration in 2027》，2026-12-18，<a href="https://x.com/eladgil/status/2133665154470683001">x.com/eladgil</a>。本文为中文深度解读转述，观点与数字归属原文及其所引来源；「和我的工作连接」为解读者笔记。<br>
+<a href="./">← 翻译与解读列表</a> · <a href="../daily/">回到主页</a>
+</footer>
+</main>
+</body>
+</html>
