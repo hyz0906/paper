@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重新思考 Claude Code 最佳实践：从写提示词到搭环境 · Anthropic 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  ul{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.92em;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  table{border-collapse:collapse;margin:16px 0;font-size:15px;width:100%}
+  th,td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .fig{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:16px 0;font-size:14px}
+  .fig .cap{color:var(--muted);margin-top:8px}
+  .bar-row{display:flex;align-items:center;gap:10px;margin:6px 0}
+  .bar-label{flex:0 0 150px;text-align:right}
+  .bar{height:14px;background:var(--accent);border-radius:3px}
+  .bar.teal{background:var(--teal)}
+  footer{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+  footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<h1>重新思考 Claude Code 最佳实践：从写提示词到搭环境</h1>
+<p class="sub">原文：Anthropic / Claude Code 团队《Rethinking Claude Code best practices》，claude.dev，2026-12-16 · <a href="https://claude.dev/blog/rethinking-claude-code-best-practices/">原文链接</a> · 中文深度解读，2026-12-20</p>
+
+<div class="note"><p>这篇长文是 Claude Code 团队对自家最佳实践的一次全面改版，文中附了许多可直接复制的示例提示词，末尾还有一段「一键搭好」的总提示词。下面按原文的论证顺序做解读转述，数字与说法均归属原文；配置细节（命令、设置项）请以原文和官方文档为准。</p></div>
+
+<p>核心转变一句话：<strong>最佳实践从「怎么写 prompt」变成了「怎么搭 setup（环境）」</strong>。年初的时候，最佳实践是关于提示词的——怎么把话说对、给足上下文。现在模型理解意图的能力强得多、能自己跑几个小时，于是问题变成：长会话怎么安全地跑，产出的代码怎么通过你自己的验证。</p>
+
+<p>背景是会话形态变了。年初用 Opus 4.5 那一代模型，会话是小步快跑：模型经常停下来，人要不断提醒「继续」、纠正它、在 CLAUDE.md 里加 IMPORTANT；auto mode 还不存在，几乎每个工具调用都要手动批准，或者冒险用 <code>--dangerously-skip-permissions</code>。人深度在循环里，知道 Claude 在干什么，因为指令是人写的、每步是人批的。</p>
+
+<p>现在团队里很多人同时跑多个会话——用 Projects 或 Claude Tag，有些在云端跑几小时、沿途自验结果，甚至有会话编排其他会话。旧最佳实践假设人一直在循环里转向、批准、说不、检查、启动；在长会话里这不再可行。模型越强，人交出去的越多，但转向、批准和检查这三件事仍然必须有人（或有东西）做。</p>
+
+<p>于是全文的框架是：<strong>人退出循环的每个位置，都必须有东西接管——要么是模型，要么是 harness（Claude Code 本身），要么是运行环境</strong>（你的笔记本、沙箱、或云端机器）。随之两个问题：如果人不再逐条批准命令、同时跑很多会话，（1）怎么保证它写的代码仍然高质量？（2）更重要的，会话无人监督跑几小时，怎么保证安全？全文分四部分回答：steering（转向）、approving（批准）、checking（检查）、orchestrating（编排）。</p>
+
+<h2>一、转向：删掉不必要的指令</h2>
+
+<p>过去我们不停告诉 Claude 做什么，很多沉淀进了 CLAUDE.md。旧模型需要这样，但新模型（如文中提到的 Opus 5.5）理解意图的能力强得多。如果还按年初的力度推新模型，反而会起反作用：比如 CLAUDE.md 里写 <code>IMPORTANT: always use the auth helper</code>，今天的模型不需要这句，而且会被它带偏——在你从没想过的地方也用上那个 helper。</p>
+
+<p>找过时指令的工具是 <code>/doctor prompt-audit</code>：它拿你当前跑的模型对照检查 CLAUDE.md 和 skills，看哪些是这个模型已经不需要的；你不点头它不改。原文给了一张「通常可以删什么」的表：</p>
+
+<table>
+<tr><th>删什么</th><th>为什么</th></tr>
+<tr><td>代码的描述，如目录结构</td><td>Claude 反正会读代码，而你的描述会过期</td></tr>
+<tr><td>「think hard」「be thorough」</td><td>现在用 effort level 设置</td></tr>
+<tr><td>全大写的 IMPORTANT、MUST</td><td>Claude 会把它们应用得太宽。规则保留，写成普通句子</td></tr>
+<tr><td>分步指令</td><td>知道目标后 Claude 能自己选步骤；真正的流程（如发版）更适合放进 skill</td></tr>
+<tr><td>几个月前某个错误的补丁</td><td>那多半是另一个模型了，先看它还回不回来</td></tr>
+<tr><td>工具能检查的任何东西，如格式</td><td>用 linter 或 hook 每次都生效，先把那个搭好</td></tr>
+</table>
+
+<p>CLAUDE.md 只应包含 Claude 从代码里看不到的东西：比如某个服务还在用别处的 legacy 数据源但代码里没有直接引用，或者跑测试的确切命令。技术栈、去哪找东西这类，都可以删。</p>
+
+<p>三条改法：每次换新模型就重跑一遍 <code>/doctor prompt-audit</code>（指令正是在换模型时过期的）；保留的规则要告诉 Claude「为什么」——「在 API 路由里用 auth helper，因为它刷新过期 token」同时也告诉了它哪里不需要；以及最关键的一条：<strong>CLAUDE.md 里的 never/always 最终仍取决于模型</strong>。真正不能破的规则，应该落成 deny rule、hook 或 CI 检查。</p>
+
+<h2>二、批准：让 auto mode 批命令，再用确定性防线兜底</h2>
+
+<h3>auto mode：分类器接管批准</h3>
+
+<p>年初 Claude Code 从 manual mode 起步，几乎每个编辑和命令都要人批。8 月起 auto mode 成为默认权限模式：它跑一个独立的分类器（就是第二个模型），审查几乎所有「读/编辑项目文件」之外的动作。它放行自认安全的命令（跑测试、装 lockfile 里已有的依赖），默认拦截 force push、没被要求过的 <code>git reset --hard</code> 这类。被拦后 Claude 可以换个做法；连拦三次（或累计二十次）才回来问你。如果它老拦你明知安全的命令，可以在 <code>autoMode</code> 设置里告诉它你信任什么：<code>environment</code>（信任的仓库、桶、域名）、<code>allow</code>、<code>soft_deny</code>（除非你明确要求否则拦）、<code>hard_deny</code>（你要求了也拦）——用自己的话写，因为分类器是模型。注意保留 <code>"$defaults"</code>，否则你的列表会替换掉 Anthropic 的默认规则。</p>
+
+<p>但要认清 auto mode 的上限：它仍然依赖模型。原文引了他们 8 月发布的一项研究：1,053 名付费测试者在测试环境里工作，途中把一个权限提示偷换成明显危险的命令——只有约 14% 的人发现了，auto mode 拦下了同样的命令中的 89%。</p>
+
+<div class="fig">
+<div class="bar-row"><div class="bar-label">人（逐条点批准）</div><div class="bar" style="width:14%"></div><div>约 14%</div></div>
+<div class="bar-row"><div class="bar-label">auto mode 分类器</div><div class="bar teal" style="width:89%"></div><div>89%</div></div>
+<div class="cap">示意图（转述原文数字，非原图）：1,053 名测试者、途中偷换一个危险命令时，谁能发现并拦下。原文同时提醒：危险命令是故意植入的，这组数字说明谁更会抓，不说明正常会话里这类命令多常出现、多常漏过。</div>
+</div>
+
+<p>结论是：auto mode 降低风险，但不消除风险。生产基础设施这类变更你还是要亲自看。后面的 deny rules 和沙箱是确定性检查，不依赖模型。</p>
+
+<p>还有个历史包袱要清：以前逐条批准时点的「Yes, and don't ask again」存成了 allow rules，你可能比以为的多（用 <code>/permissions</code> 查）。auto mode 会忽略特别宽的（如 <code>Bash(*)</code>），但具体的仍生效——<code>Bash(git push *)</code> 也匹配 <code>git push --force</code>，分类器根本看不到就放行了。</p>
+
+<h3>deny rules：不可逆的事，写成规则</h3>
+
+<p>人在循环里时，人也是那个说不的人。要在人不盯着时保持同样的确定性，只能在 harness 里强制——这就是权限规则。deny rule 在 auto mode 分类器之前检查：<strong>匹配 deny rule 的工具调用，分类器根本看不到</strong>。比如不想让 Claude 读 <code>.env</code>（auto mode 默认觉得没问题、会放行），加一条 deny rule 后它读不了，<code>cat .env</code> 也打不开。</p>
+
+<p>什么需要规则？原文把判据收敛成一个问题：<strong>如果 Claude 这次做错了，你能不能撤回？</strong>写错代码能 revert，交给模型；扔掉未提交的改动、或读了一个已经进了 transcript 的密钥，撤不回，就该是规则。规则放在仓库根目录的 <code>.claude/settings.json</code> 里，全团队共享（示例包括 <code>Read(/.env)</code>、各种破坏性的 git 命令、<code>Bash(gh pr merge *)</code> 等）。也要知道它的边界：Bash 规则只看命令文本，<code>Bash(git checkout -- *)</code> 拦得住 <code>git checkout -- .</code>，拦不住 <code>git checkout .</code> 或 <code>sh -c '...'</code>——那些会落到分类器那里。</p>
+
+<h3>沙箱：限制命令能摸到什么</h3>
+
+<p>deny rules 只看命令本身，看不到它跑起来之后做什么。<code>npm test</code> 看着无害、从不提 <code>.env</code>，auto mode 和 deny rule 都放行；但它运行的是<strong>你没写过的代码</strong>——依赖包、或 Claude 临时写的检查脚本。被攻陷的依赖完全可以打开 .env 或 SSH 密钥、发到一个你没听说过的服务器。权限只决定工具调用跑不跑；也不能禁 <code>npm test</code>，那是 Claude 检查自己工作的一部分。所以要限制的是副作用，也就是运行环境。</p>
+
+<p>本机上这就是内置沙箱（<code>/sandbox</code> 开启）：Claude 照样跑 <code>npm test</code>，但哪些文件可读、哪些目录可写、哪些主机可达由你定，操作系统对命令启动的一切（包括那个依赖）强制执行。没有沙箱时，.env 的 deny rule 只在命令运行前被 Claude Code 检查，它只看到 <code>npm test</code>，不知道脚本最终打开什么文件；有沙箱时，同一条规则在 OS 层也生效，依赖试图打开 env 文件就直接被拦。原文的对照表：打开 .env、写项目外、发数据到服务器、读 SSH 密钥，无沙箱时都做得到，有沙箱时分别被 deny rule、默认策略、主机白名单拦下；shell 里 export 的 token 仍然可读，直到你给它们也加规则。</p>
+
+<p>原文也明确泼冷水：沙箱擅长抓失误，但<strong>它不是安全边界</strong>，恶意代码仍可能绕过；默认命令仍能读机器上的大部分东西。配置上建议严格模式：<code>allowUnsandboxedCommands</code> 关（不能在沙箱外重试）、<code>failIfUnavailable</code> 开（沙箱起不来就不启动）、每个 shell token 在 <code>sandbox.credentials.envVars</code> 里 deny 一条。还要警惕：仓库自带的 <code>.claude/settings.json</code> 可以放宽甚至关掉沙箱，clone 陌生仓库先看这个文件再启动 Claude。</p>
+
+<h3>云会话：让密钥根本不在那台机器上</h3>
+
+<p>沙箱只覆盖 Claude 跑的 shell 命令及其子进程；Claude 自己的文件工具、MCP server、hooks 都在沙箱外，整个会话仍跑在你的机器上、和你的一切在一起。更理想的是整个会话跑在一个「那些东西根本不存在」的地方：云会话——Claude 在自己的机器上跑，带一份仓库的干净副本，合上笔记本它继续跑。.env 不在 git 里（前提是你从没提交过它）、SSH 密钥也不在，问题自动消失；GitHub token 默认也不在那台机器上，请求离开机器之后才被加上。需要 API key 时用 network secret：Claude 能用，但看不到 key 本身。网络默认只通包仓库和 GitHub 这类，其它域名要显式加进环境。</p>
+
+<p>云环境四个关键设置：网络访问（None/Limited/Full）、setup script（预装工具，结果缓存）、环境变量（Claude 读得到，所以只放配置和测试值）、network secrets（真 key，请求出机器后才注入）。机器是一次性的，但离开机器的东西不是——推上去的 commit、通过 connector 发出的消息。所以还要限制三件事：key 给最小 scope；开始真任务前先保护默认分支（对 GitHub 来说，推的人还是你）；私有代码关掉 Allow package managers、只列需要的域名。</p>
+
+<h2>三、检查：给 Claude 必须通过的检查</h2>
+
+<p>安全之外，还要保证 Claude 真的在做对的事。人在循环里的好处是知道工作是好的，因为每个改动都看过；它在后台跑几小时后，你既没有这个保证，也不会在最后逐文件读完。比如让它把 auth 迁到新 API：同一个 prompt，一次运行迁过去但留着旧 API，一次只迁新登录，一次把所有人登出——看起来都合理。解法是沿途加能 pass/fail 的检查：测试、构建、截图。把所有人登出的那次运行会挂在第一个检查上，被迫换条路。</p>
+
+<h3>先写测试，再让它真跑应用</h3>
+
+<p>改代码之前，先把「完成」写成验收测试，像用户那样检查结果（比如迁移后用户保持登录）。验收测试要你 review，但比最后 review 整个改动短得多。测试类型也重要——单元测试可以全绿而功能是坏的。原文列了更难糊弄的三类：端到端（走真实流程）、属性测试（生成大量输入试图打破恒成立的性质）、差分测试（同一输入喂新旧代码比对输出，特别适合迁移）。写好、你满意了就提交，然后加一条 Edit deny rule（如 <code>Edit(/tests/acceptance/**)</code>），防止 Claude 改测试来让自己通过。</p>
+
+<p>除了测试，还要让 Claude 像用户一样启动应用、点一遍。把步骤写成名为 <code>verify</code> 的 skill，Claude Code 会在它提交前提醒它照做。原文也诚实标注：verify 终究是一条指令，Claude 可以跳过——所以需要下一层。</p>
+
+<h3>Stop hook：检查必须跑，不跑不许停</h3>
+
+<p>在 prompt 里说「做完给我看输出」是最容易的，但 prompt 不是保证，长会话里指令还可能在 compaction 后丢失。必须跑的检查要用 hooks：Claude Code 在特定时点运行的脚本，什么时候跑、查什么由你定。比如每次编辑后跑 linter，或它想停下来时跑测试；测试失败，Claude 看到还坏着什么，回去修。</p>
+
+<p>这里有个原文特别强调的坑：Stop hook 脚本的退出码决定下一步——0 是通过、可以停；2 是检查失败、不能停、读 stderr 再试；1 或其它被当作「hook 本身坏了」，只给你一个错误通知，Claude 直接结束。测试失败时常见退出码恰恰是 1，所以必须自己把它转成 exit 2 并把输出送到 stderr。长会话的检查不止测试：把检查收进 <code>scripts/check.sh</code>（快、能在全新 clone 上跑、自己起服务），hook 只在云会话里跑它（hook 在沙箱外运行，本机跑测试又能摸到一切）。还要防检查永远过不了把会话拖死：三次不过就放行（他们团队也这么做）——代价是坏代码仍可能过 hook，所以合并前再跑一遍检查仍然值得。hook 文件、settings、check.sh 本身也要用 Edit deny rules 保护起来。</p>
+
+<h3>同一套 CI 跑每个 PR，并保护「决定什么算通过」的文件</h3>
+
+<p>会话再多，最终都开 PR。CI 的价值在于：不管那个会话怎么搭的、Claude 沿途决定了什么，同一套检查跑在每一个 PR 上。开 auto-fix 后，检查失败或有人留 review 评论，Claude 能自己回去修，你的 review 时间不用花在检查本就能抓到的问题上。</p>
+
+<p>但 Claude 能改代码，就也能改测试——改到通过为止。防这一手的是 CODEOWNERS：声明哪些文件改动必须谁批准，把 <code>/.github/</code>、<code>/.claude/</code>、<code>/scripts/check.sh</code>、<code>/tests/acceptance/</code>、<code>/package.json</code> 这类「决定什么算通过」的文件都列进去。注意这只有在分支规则要求该 review 时才真的拦得住合并。CI 一 push 就跑、能拿到仓库 secrets，所以 deploy keys 要移到只有默认分支能用的 GitHub environment 里。分支保护要要求：PR、按名字指定的 CI job（skipped 也算通过，所以 job 不能挂在条件后面）、code owner review、会话全部 resolved、分支最新——对管理员也生效，把自己从 bypass 名单里拿掉。</p>
+
+<h3>每个 PR 先让 Claude review</h3>
+
+<p>CI 只抓你写了检查的东西。剩下的以前靠人 review，但没人读得完几十个会话产出的每一行。原文说他们团队每个 PR 先由 Claude review：是写代码之外的另一个会话、新鲜上下文，还有一组 agent 复核它找到的每个 bug。流水线大致是：PR 前跑检查、真跑应用、diff 过一遍新鲜 review；PR 上 Claude 找 bug 并在行上评论；安全单独一遍 review；findings 要么修掉要么带理由关闭；批准人数按风险分档——小改动（文档、文案）自动检查全绿后零人，普通产品改动一人，最危险的两人。风险路径也写进 CODEOWNERS，因为不能让作者自己选档位。</p>
+
+<p>reviewer 需要知道什么重要，写在 <code>REVIEW.md</code> 里，由代码 owner 写、不必长：这个仓库里「失败」意味着什么（比如「某人看到另一个用户的数据」，永远是 Important）；关于行为的论断要有文件和行号作证据；bug 若是某种模式的一部分要指出来、让每处都修；改动某处时检查上次在那里坏过什么；跳过 lockfile、生成代码和 CI 已查的；风格命名是 Nit、最多报五条。最后一条原文特意说要保留：nit 你可以忽略，但 Claude 会去修，于是又一个 commit、又一轮 review——他们有个 PR 一夜之间转了五十多轮。</p>
+
+<p>原文把 PR 拆成三个独立的工作，并强调不要让写代码的 agent review 或批准自己的工作：（1）新鲜 agent 找问题，因为它没写这代码；（2）PR 上的 agent 修问题，因为它有上下文；（3）你的规则决定能不能合并，因为规则是你在 PR 存在之前写的。PR 开出来之后的事（检查失败、review 回来）可以交给 <code>/ship</code>，或团队版的 Claude Ship（Code Review 找问题、PR Steward 处理但被设计成不能批准/合并、Claude Approvals 按仓库里的 policy 文件批准；Approvals 先开 observe mode 看它会怎么做，policy 文件也进 CODEOWNERS）。每隔几周，再把漏过去的 bug 变成规则：翻最近 50 个合并 PR 的 review 评论和 revert，找出现至少两次的问题，逐个提议测试、lint 规则或 REVIEW.md 里的一行。</p>
+
+<h2>四、编排：让一个会话启动其他会话</h2>
+
+<p>最后还剩一件人自己在做的事：启动所有这些会话。这已经是不错的位置——你完全掌控启动什么、何时算完成。但这也可以交出去：一个主会话当 orchestrator，你告诉它要做什么，它拆分、为每个任务起一个会话、跟踪回来的结果。不再和八个会话对话，只和一个对话。Claude Code Projects 里主会话叫 coordinator，每个任务起一个 thread，默认在云端自己的机器上跑、就绪时回报、继续盯着自己的 PR；主会话看到的是报告，不是每一步。</p>
+
+<p>这样一来你也不再为每个会话写 prompt：把「这里怎么做事」写一次，之后只说要发生什么、以及 Claude 从代码里看不到的事。上下文管理也自动了，不用再想何时 compact、何时 clear。但 PR 仍然过同一套 CI，这一点不变。</p>
+
+<p>要注意不是所有设置都跟得过去。云端 thread 不读仓库里的 <code>.claude/settings.json</code>，所以 CI 和 review 必须兜底：</p>
+
+<table>
+<tr><th></th><th>你的机器</th><th>云会话（单仓库）</th><th>云端 Project thread</th></tr>
+<tr><td>根目录 CLAUDE.md</td><td>是</td><td>是</td><td>是</td></tr>
+<tr><td>auto mode</td><td>默认</td><td>通常（看下拉框）</td><td>默认</td></tr>
+<tr><td>仓库里的 deny rules 与 hooks</td><td>是</td><td>是</td><td>否</td></tr>
+<tr><td>仓库里的 skills</td><td>是</td><td>是</td><td>通常</td></tr>
+<tr><td>PR 上的 CI</td><td>是</td><td>是</td><td>是</td></tr>
+</table>
+
+<p>每个 thread 都拿到项目指令，所以那是写「你自己会检查什么才算完成」的好地方——但记住它仍是 prompt，不强制执行。启动也可以不由人发第一条消息：定时或事件（新 PR、夜间构建失败的 API 调用）触发的 scheduled task，或 Slack 线程里的 Claude Tag。</p>
+
+<h2>结尾：给 Claude 一个更大的任务</h2>
+
+<p>回头看，旧最佳实践都还在，只是搬了家：</p>
+
+<table>
+<tr><th>以前我们做的</th><th>现在谁做</th></tr>
+<tr><td>转向（steering）</td><td>模型</td></tr>
+<tr><td>批准（approving）</td><td>auto mode</td></tr>
+<tr><td>说不（saying no）</td><td>你的 deny rules 与环境</td></tr>
+<tr><td>检查（checking）</td><td>你的测试、hooks、CI 与一个新鲜 reviewer</td></tr>
+<tr><td>启动会话（starting sessions）</td><td>你，或一个主会话</td></tr>
+</table>
+
+<p>几乎所有以前自己做的事，现在要么归模型、要么归 harness、要么归环境；人还留在两头：启动第一个，和 review 产出。原文的收束建议是：模型已经很擅长独自工作几小时，那就给 Claude 大任务、让它跑；把检查和 CI 搭到「不过就不能合并」，把环境搭到「它只能摸到任务需要的东西」；然后看会话还卡在哪、还在哪需要你——那就是下一个要交出去的位置。文末附了一段可粘贴的总提示词，让 Claude 盘点你的仓库现状、按十条清单（指令、auto mode、deny rules、沙箱、云环境、检查、Stop hook、CI、review、Projects）逐项对照，先报告缺口和最危险的三处，再在新分支上逐项修、逐项给你看 diff。</p>
+
+<h2>和我的工作连接</h2>
+
+<div class="note"><p>以下为解读者的连接笔记，不是原文内容。</p></div>
+
+<p><strong>这篇几乎就是门禁工作的官方版自述。</strong>「人退出循环的每个位置都必须有东西接管」「写代码的 agent 不 review 自己的工作」「规则在 PR 存在之前写好、由规则决定能不能合并」——和我判阻塞问题时坚持的证据链、不让模型自评、绿灯只过第一道门是同一套逻辑。原文把这套逻辑从 CI 门禁一路铺到了权限、沙箱、环境和编排：门禁不是流水线末端的一个检查点，而是整条链上每一处「人不在场」都要有确定性或可审计的接管者。判阻塞时问的「这次失败和当次变更有没有关联」，本质上也是在回答原文那个问题：检查抓到的是真问题，还是检查本身在误报。</p>
+
+<p><strong>skill 验证的判据被这篇说清了。</strong>verify skill「终究是一条指令，Claude 可以跳过」——所以 skill 写完不算完，要看它有没有被 hook、CI 这类确定性机制托住。我做 agent skill 开发与验证集成时，可以直接借用原文的分层：指令层（CLAUDE.md/skill，靠模型自觉）、分类器层（auto mode，概率性）、确定性层（deny rule、hook 退出码、CI、CODEOWNERS）。验证一个 skill，不只是测它「能不能被正确执行」，还要测它跳过时系统会不会发现——Stop hook 的 exit 2 就是为此设计的。原文那个 exit 1 被当作 hook 坏了直接放行的坑，也提醒我：验证机制自身的失败模式，要和被验证对象一起测。</p>
+
+<p><strong>对团队 agent 平台的 20 项待拍板，这篇给了一个排序原则。</strong>平台 MVP 是终端 + agent 状态 + 只读浏览，编辑写入和 SSH 远程在第二期。原文的顺序是反直觉的：先搭检查和护栏（deny、沙箱、CI、review），再放大自主程度（云会话、编排）。20 项里凡是决定「agent 能摸到什么、什么算通过、谁批准合并」的，应该排在「agent 能多做什么」前面拍——因为云端 thread 不带仓库的 deny rules 和 hooks，平台层如果不把 CI/review 这类兜底做成默认，远程 agent 跑得越欢，爆炸半径越大。这也呼应 containment 那篇的结论：先封顶爆炸半径，再谈能力。</p>
+
+<p><strong>和公众号第三篇「存档点」是同一句话的两种说法。</strong>第三篇说存档点不让模型变强、让进展不丢失、判断有据可依；这篇说最佳实践从 prompt 搬到 setup。scripts/check.sh、验收测试、REVIEW.md、CODEOWNERS——这些都是存档点：把「什么算完成、什么不能碰、什么算重要」写进环境里，而不是留在会话上下文里等 compaction 冲掉。原文里「在对话里说『等我看过再 push』，长会话 compaction 后这句话就没了」正是存档点论点的最佳注脚：判断依据必须存在于会话之外。</p>
+
+<footer>
+原文：Anthropic / Claude Code 团队《Rethinking Claude Code best practices》，2026-12-16，<a href="https://claude.dev/blog/rethinking-claude-code-best-practices/">claude.dev</a>。本文为中文深度解读转述，观点与数字归属原文；「和我的工作连接」为解读者笔记。<br>
+<a href="./">← 翻译与解读列表</a> · <a href="../daily/">回到主页</a>
+</footer>
+</main>
+</body>
+</html>
