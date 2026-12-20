@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 缺的不是更大的模型，是一个存档点 · york</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--green:#07c160;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:19px;margin:30px 0 10px;padding-left:10px;border-left:4px solid var(--green)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .summary{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:0 8px 8px 0;padding:14px 18px;margin:0 0 24px}
+  .summary b{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+  .summary p{margin:0}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+  em{color:var(--muted);font-size:14px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Agent 缺的不是更大的模型，是一个存档点</h1>
+<p class="sub">公众号文章 · AI agent 工程实战 · 第 3 篇 · 2026-12-20</p>
+<div class="summary"><b>摘要</b><p>长链路 agent 最常见的死法不是答错，而是断掉后从头再来。结合本周 harness 对比研究与硅谷101 阿里云一期，讲清存档点该存什么、何时存、怎么恢复。</p></div>
+
+<p>玩游戏的人都懂存档点：打了两小时，死在 Boss 门口，如果没有存档，你失去的不是那一次战斗，而是两小时的全部进展。</p>
+<p>我做 CI 构建门禁，近两年把阻塞问题判定、代码问题分析和引入点定位交给 agent 辅助。这类任务有个共同点：链路长。一次构建失败的关联分析，要读日志、看变更 diff、查历史同类失败，最后才下「阻塞」还是「概率性」的结论。安卓系统与内核版本升级的接口变更适配更长：改一个接口，牵出一串调用方，要逐个确认、适配、验证。</p>
+<p>这种任务里，agent 最常见的死法不是答错，而是断掉：上下文被压缩了、会话重启了、工具调用超时了、进程被回收了。断掉之后如果没有存档，新的 agent 只能从头来——重新读日志、重新摸索已经排除过的方向，甚至把已经做完的修改再做一遍。模型再强，也只是在更快的速度上重跑一遍已经走过的路。</p>
+<p>所以我现在的判断是：长链路 agent 缺的往往不是更大的模型，而是一个存档点。</p>
+<h2>存档点存的不是聊天记录</h2>
+<p>先说清一个误解：存档点不等于把对话历史存下来。</p>
+<p>聊天记录是流水账，它记录「说过什么」，不记录「现在在哪」。恢复时把几万 token 的历史塞回上下文，模型还得自己从流水账里重新推断：目标是什么、哪几步做完了、哪些方向已经排除、下一步该干什么。推断错一次，恢复就变成了新的事故现场。</p>
+<p>我理解的存档点，存的是结构化状态，至少包括五样：</p>
+<ol>
+<li><strong>目标与计划状态。</strong> 任务目标、计划拆成了哪几步、每一步是待做、进行中还是已完成。</li>
+<li><strong>已完成的证据。</strong> 不是「我分析过了」，而是分析的产物：失败用例集合、关联链路、排除某个方向的依据。证据要能被下一个 agent、甚至被我直接复核。</li>
+<li><strong>待决问题。</strong> 哪些判断还没下、卡在什么信息上、需要人拍板的是哪几个。未判定就明说未判定，不要用流畅的文字把它糊过去。</li>
+<li><strong>副作用的账本。</strong> 已经执行过的写操作——改了哪些文件、发了哪些请求、触发了哪些构建——以及它们的幂等标识。恢复时最怕的不是少做一步，而是把已经生效的操作再执行一遍。</li>
+<li><strong>版本与预算。</strong> 存档时用的模型、工具版本、已消耗的步数和预算。环境变了，旧存档的结论未必还成立，恢复前要能看出来。</li>
+</ol>
+<p>这五样东西有个共同特点：它们都不是模型「想」出来的，而是 harness——模型外面的那层运行时——在每个关键步骤后确定性地写下来的。存档这件事本身，不能交给模型自觉。</p>
+<h2>为什么存档点不是小功能</h2>
+<p>存档点解决的不只是「断了能续」。</p>
+<p>这周一篇对比研究正好把这件事说透了：同样的模型、同样的故障案例，只是把分析工作在 agent 和 harness 之间换了个分法，准确率就变了。研究用 47 个微服务故障注入案例、30 个模型对比两种模式——agent 自己写代码分析原始遥测，或 harness 先做结构化分析、把 BARO 统计方法的指标排序作为证据递给模型审计。结果没有绝对胜负：多数本地模型在结构化证据模式下明显更好，个别强模型自己写代码反而更准（Husom 等，arXiv:2612.24182v1，2026 年 12 月 15 日）。</p>
+<p>也就是说，决定成败的常常不是模型多聪明，而是环境在关键时刻递给它什么证据、替它记住了什么状态。存档点就是这种「环境记忆」最朴素的形态：它不让模型变强，它让已经发生的进展不丢失、让下一步的判断有据可依。</p>
+<p>12 月 18 日硅谷101 对话阿里云的一期节目里，嘉宾的判断和这个方向一致：代码产出不再稀缺之后，瓶颈转移到验收、组织上下文和端到端交付。代码不再稀缺，稀缺的是验收和可恢复的交付——存档点站在这一侧。它既是恢复的起点，也是验收的依据：每一步做了什么、凭什么这么判断，存档里都有。</p>
+<h2>三个我会钉死的规则</h2>
+<p>把存档点做进 agent，我给自己定了三条规则，都是方法论层面的，不依赖具体框架：</p>
+<p><strong>第一，在有意义的边界上存，不要只在结尾存。</strong> 只在任务结束时存档，等于没有存档——断掉恰恰发生在中间。我的做法是按步骤存：每完成一个可验证的步骤（一次分析下结论、一个接口适配完、一轮验证跑完）就落一次盘。存得太频繁是成本问题，存得太稀疏是丢进展问题，按「这一步重做要花多久」来定粒度。</p>
+<p><strong>第二，恢复的语义要明确：从存档继续，不是重演历史。</strong> 恢复时 harness 读存档、定位到下一步、把结构化状态投影成模型需要的上下文，而不是把全部历史回放一遍。还有一个细节必须处理：断掉的那一刻，最后一个写操作到底生效没有，往往是不确定的。存档里要能表达这种「已发出、结果未知」的状态，恢复后先核实、再决定重试还是跳过，绝不默认重发。</p>
+<p><strong>第三，存档要能被人读。</strong> 存档如果只有机器能读的二进制状态，出了问题我只能干瞪眼。目标、进展、证据、待决问题，用人能直接看懂的格式存（比如一份结构化的 Markdown 或 JSON），我可以在任何时刻打开看 agent 走到哪了、卡在哪了，甚至手动改一笔再让它继续。能被人读的存档，顺带就成了审计记录——上一篇讲门禁证据链时我说过，判断要能被复核，存档就是复核的载体。</p>
+<h2>结尾</h2>
+<p>模型每代都在变强，上下文窗口每代都在变大，但长链路任务的断点不会消失：进程会重启，工具会超时，人会中途改需求。把希望寄托在「下个模型一次跑完不出错」，不如先给现在的 agent 一个存档点——让它断了能续、错了能查、交接给人时说得清自己走到了哪。</p>
+<p>我在做 agent 验证与可恢复执行方向的小工具，想找几位在做长链路 agent 的同行聊聊：你们的 agent 断掉之后，是怎么续上的？评论区说说你的存档方式。</p>
+<hr />
+<p><em>来源：Erik Johannes Husom 等《Harness Matters: Code Execution versus Analytical Tools for Agentic Root Cause Analysis》（arXiv:2612.24182v1，2026-12-15，https://arxiv.org/abs/2612.24182v1）；硅谷101《代码不再稀缺：AI如何真正成为一家企业的生产力？｜对话阿里云》（2026-12-18，https://www.bilibili.com/video/BV12rU8ziEoc）。</em></p>
+<hr />
+<footer><a href="daily/">← 回到个人主页</a> · <a href="daily/">每日推荐深度解读</a></footer>
+</main>
+</body>
+</html>
