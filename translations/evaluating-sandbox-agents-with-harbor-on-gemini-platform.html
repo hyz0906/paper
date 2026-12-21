@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用 Harbor 评测沙箱 agent · Google 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>用 Harbor 评测沙箱里的 agent：结果和轨迹要一起判</h1>
+<p class="sub">Google《Evaluating sandbox agents with Harbor on Gemini platform》深度解读 · 作者：Dima Melnyk、Jonah Tang、Bo Zheng · 原文发布于 2026-12-16 · <a href="https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/">原文链接</a></p>
+<div class="note"><p><strong>一句话：</strong>agent 一旦会改文件、数据库和服务，只看最终回复或只看轨迹都证明不了结果是对的。Google 把开源 Harbor 评测框架做成 Gemini 平台上的托管服务（Public Preview），核心主张只有一条：<strong>确定性的结果检查（test.sh）+ 轨迹评判，必须成对出现</strong>——并用一个 skill 消融实验演示了怎么判断“这个 skill 还值不值得留”。</p></div>
+
+<h2>问题：每条命令都成功，报告照样是错的</h2>
+<p>开篇的例子很具体：让 agent 审计一份多币种差旅报销，它读 CSV、跑脚本、写出 report.json，回复“每一行都核对无误”。总金额对吗？最终回复证明不了，轨迹也证明不了——日志里每条命令都可以成功，而 agent 用了错误日期的汇率、漏掉一条 25 美元收据规则，保存的报告仍然是错的。</p>
+<p>问答型 agent 判轨迹通常够了，因为答案就在对话里；但通用 agent（原文点名 Antigravity、Claude Code、Codex、Gemini agent）是模型加 harness，会改环境状态。评测因此需要三样东西：</p>
+<div class="diagram"><div class="grid3">
+<div class="prim"><b>可复现的起点</b><span>每次试验从相同的文件、工具、skill 出发</span></div>
+<div class="prim"><b>可行动的沙箱</b><span>隔离容器，外部工具可 mock，agent 放手跑而无真实副作用</span></div>
+<div class="prim"><b>结果检查 + 轨迹评判</b><span>脚本验证最终状态，评判者看它是怎么走到那里的</span></div>
+</div><p class="cap">沙箱 agent 评测的三件套（据原文）</p></div>
+
+<h2>Harbor 与 ATIF：把任务做成一个 Git 文件夹</h2>
+<p>Harbor 是 Terminal-Bench 团队的开源框架（Apache-2.0）。一个任务就是一个可入库的文件夹：<code>instruction.md</code> 是给 agent 的任务说明，<code>environment/Dockerfile</code> 定义起始文件、工具与可选 skill，<code>task.toml</code> 放超时与资源限制，<code>tests/test.sh</code> 是 agent 停下后运行的检查。运行时 Harbor 构建全新容器、递交说明、事后跑 test.sh，并把全过程记成 ATIF（Agent Trajectory Interchange Format）轨迹。</p>
+<p>开放格式的收益是双份的：<strong>可移植</strong>——写一次，到处跑（本地 Docker、托管沙箱、自有 Kubernetes，40+ 种 harness）；<strong>可复用</strong>——同一批任务既做公开基准，也能当强化学习环境，每次带分数的运行（rollout）就是训练数据。Google 称 Harbor 与 ATIF 已成为沙箱 agent 评测与轨迹的事实开放格式，并与 Harbor 维护者共同演进 ATIF。</p>
+
+<h2>托管版：在你自己的项目里跑</h2>
+<div class="diagram"><div class="flow">
+<div class="node"><b>任务文件夹</b>instruction / Dockerfile / task.toml / test.sh</div><div class="arrow">→</div>
+<div class="node"><b>gVisor 沙箱</b>你项目内的短命 VM，自选服务账号</div><div class="arrow">→</div>
+<div class="node teal"><b>双重评分</b>test.sh 判结果 + 指标判轨迹</div><div class="arrow">→</div>
+<div class="node"><b>版本化数据集</b>不可变 revision + 排行榜</div>
+</div><p class="cap">Gemini 平台托管 Harbor 的运行形状（据原文）</p></div>
+<ul>
+<li><strong>在你的项目、你的网络里。</strong>每个任务跑在 gVisor 沙箱（与宿主内核隔离的容器运行时）中，位于你自己项目内的短命 Compute Engine VM 上，用你选的服务账号；文件、日志、轨迹写你的 Cloud Storage，私有镜像从你的 Artifact Registry 拉，可放在无外部 IP 的 VPC 子网。私有任务与 agent 凭据留在你的 IAM 与 VPC 控制之下。</li>
+<li><strong>数据集带 revision。</strong>任务改了就存一个不可变的新 revision，分数永远指向它实际跑的那批任务；每个 revision 有排行榜。</li>
+<li><strong>结果与轨迹双指标。</strong>test.sh 给最终状态打分，预定义指标（如面向编码 agent 的 Coding Quality）或自定义指标给轨迹打分。控制台能做的每一步都有 REST API，脚本、CI、编码 agent 都能驱动。</li>
+</ul>
+<p>Public Preview 的边界也写得很清楚：harness 只有 antigravity-cli（自带 agent 支持随后推出），模型是 Gemini 与经 Model Garden 的 Claude，默认每 run 一台 16-vCPU VM、最多 10 个任务并行、各自独立沙箱。走向 GA 的路上在加自定义机型、自定义模型端点、任务重试与更多网络/安全控制。</p>
+
+<h2>示例：一个 skill 还值不值得留，用消融回答</h2>
+<p>全文最有方法论价值的是这个例子。团队常把公司规则打包成 skill（报销政策、支持等级、内部 schema），每个 skill 都占上下文、要维护，而模型还在变强——所以要反复问：它还加价值吗？答法是<strong>消融</strong>：同一批任务，有 skill 跑一遍、没 skill 跑一遍，其他什么都不改；skill 多时更严格的版本是只摘掉被测的那一个。Harbor 任务把容器和检查都钉死了，比较因此干净。同一方法也适用于 memory 文件、数据库、prompt、模型与 harness。</p>
+<p>expense-policy 数据集有 6 个任务：给报销 CSV 与每日汇率，问按公司差旅政策能报多少。规则（25 美元收据门槛、餐费与酒店上限、禁酒）不在 prompt 也不在数据文件里，只存在于 skill 中。Revision 1 无 skill（基线），Revision 2 加上 <code>expense-policy/SKILL.md</code>，prompt、数据、检查全不变。检查本身先被检查：本地跑，什么都不做的 agent 得 0/6，参考解得 6/6；tests/ 目录在 agent 工作时不挂载进容器，它读不到答案。两个模型（gemini-3.8-flash 与 gemini-4-argon，均 HIGH thinking）各跑 3 次、每次 6 个任务。</p>
+<div class="diagram"><div class="flow">
+<div class="node warnb"><b>无 skill</b>两模型 × 3 次：全部 0/6</div><div class="arrow">→</div>
+<div class="node teal"><b>有 skill</b>两模型 × 3 次：全部 6/6</div><div class="arrow">→</div>
+<div class="node"><b>轨迹解释为什么</b>36/36 先开 SKILL.md 再读数据</div>
+</div><p class="cap">消融结果：通过率说“有没有用”，轨迹说“为什么”（据原文）</p></div>
+<p>失败的方式比失败本身更有信息量：无 skill 的 36 个 trial 里，30 个跑满 600 秒上限到处找规则，3 个撞容器内存上限，1 个停下来问政策，只有 2 个猜了——都在同一任务上，且都错误地拒了那条 12 美元无收据停车费。有 skill 时 36 个 trial 全部先打开 SKILL.md 再读报销文件，无人提示。找规则还很贵：无 skill 时每 trial 输入 token 至少高 30 倍。</p>
+<div class="warn"><p><strong>三种“没用”要分开治：</strong>失败且从未打开 skill——改 skill 的 description，那是模型决定加载前唯一能看到的东西；读了 skill 还失败——改 skill 内部指令；无 skill 就通过——要么任务没测到 skill，要么模型已不需要它，改任务或退役 skill。只看通过率，这三种情况长得一模一样。</p></div>
+
+<h2>局限与未解问题</h2>
+<ul>
+<li><strong>示例是构造的。</strong>6 个任务、规则只在 skill 里，基线必然全挂——它演示的是方法，不是“skill 普遍有效”的证据；真实 skill 的增益通常小得多，需要更多任务与重复才测得出来。</li>
+<li><strong>Preview 边界。</strong>harness 与模型选择受限，自带 agent 尚在路上；16-vCPU/10 并行是默认形状，大规模评测的成本与吞吐原文未给数字。</li>
+<li><strong>从生产轨迹反造数据集仍是难题。</strong>原文自陈：真实轨迹没有干净的起始容器、mock 好的外部工具和确定性检查，状态一动就复现不了。这是沙箱评测与生产现实之间最大的缝。</li>
+</ul>
+
+<h2>和我的工作连接</h2>
+<ul>
+<li><strong>这正是 skill 验证该有的形状。</strong>“结果检查 + 轨迹评判”对应门禁场景：判定结论对不对是 test.sh，agent 有没有读对证据、走对路径是轨迹指标。只测结论会放过“蒙对”的判定；只看轨迹会放过“过程漂亮、结论错”。</li>
+<li><strong>消融是 skill 退役机制。</strong>模型每升级一次，存量 skill 都该过一遍有/无对照：无 skill 也通过的，要么任务失效要么 skill 已被模型内化，留着只占上下文和维护成本。三种失败分开治的清单可以直接变成 skill 评审的检查表。</li>
+<li><strong>先检查检查。</strong>空 agent 0 分、参考解满分，再花 token——这一步对应门禁评测里先验证判定集本身：已知阻塞必须拦、已知无关必须放，否则后面的分数全是噪声。tests 不挂载进容器，对应评测集答案不能泄漏进 agent 上下文。</li>
+<li><strong>版本化与可复现。</strong>数据集不可变 revision + 分数指向确切任务集，是 CI 思维搬到 agent 评测：没有版本锚点的通过率无法跨模型、跨时间比较。任务做成 Git 文件夹，也意味着评测集可以走同样的评审与门禁流程。</li>
+</ul>
+<footer><p>本文是对 Google《Evaluating sandbox agents with Harbor on Gemini platform》（Dima Melnyk、Jonah Tang、Bo Zheng，2026-12-16）的中文深度解读，数字均据原文报告及其实验条件；完整论述见<a href="https://developers.googleblog.com/evaluating-sandbox-agents-with-harbor-on-gemini-platform/">原文</a>。解读整理于 2026-12-21。</p><p><a href="../daily/">← 回到主页</a> · <a href="./">翻译与解读列表</a></p></footer>
+
+</main>
+</body>
+</html>

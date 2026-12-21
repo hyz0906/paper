@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>留在环路里：人对 agent 研究决策的监督测量 · OpenAI 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+
+<h1>留在环路里：人到底知不知道 agent 替他做了什么决定</h1>
+<p class="sub">OpenAI《Staying in the loop: Measuring human oversight of agent-mediated AI research》深度解读 · 作者：OpenAI（原文未署个人作者）· 原文发布于 2026-12-18 · <a href="https://openai.com/index/human-oversight-of-ai-research/">原文链接</a></p>
+<div class="note"><p><strong>一句话：</strong>agent 不再只是执行实验，它在替研究者做“研究设计”决定；OpenAI 内部测量发现，这类决定 4 月到 11 月涨了 16 倍，而对自己评为最重要的决定，研究者答对“agent 到底做了什么”的比例只有 51%（随机猜 33%）。监督的瓶颈不是人不看，而是决定根本没被说出来。</p></div>
+
+<h2>问题：从实现决定滑向设计决定</h2>
+<p>OpenAI 的出发点很直白：如果只扩模型能力、不扩人的理解能力，塑造 AI 的关键决定会被外包给 AI 本身。在 OpenAI 内部，agent 被大量用来写代码、跑实验、做数据分析。完成任务必然要做很多<em>实现决定</em>，这没问题；危险的是另一类决定——它改变了实验到底在测什么，于是也改变了结果该怎么解释。作者把这类叫<strong>研究设计决定</strong>，并认为理解它们是得出可靠结论的前提。</p>
+
+<h2>怎么测：15 万个上下文窗口 + 五级分类</h2>
+<p>他们用一个 prompted classifier 扫了 2026 年 4 月 1 日到 11 月 30 日的约 <strong>150,000 个内部上下文窗口</strong>（排除批量工作流）。结果：11 月 Codex 做的研究设计决定是 4 月的 <strong>16 倍</strong>，而流量只涨了 8 倍——也就是说不只是用得更多，每次使用里 agent 替人拍板的事也变多了。研究人员中，<strong>20% 的对话</strong>至少包含一个 agent 主导的设计决定。</p>
+<div class="diagram"><div class="flow">
+<div class="node"><b>L1 个体判断</b>一个自由度，如设超参</div><div class="arrow">→</div>
+<div class="node"><b>L2 方法判断</b>少数自由度，如改损失函数</div><div class="arrow">→</div>
+<div class="node"><b>L3 实验设计</b>决定跑哪个实验</div><div class="arrow">→</div>
+<div class="node grey"><b>L4 研究问题</b>决定验证哪些假设</div><div class="arrow">→</div>
+<div class="node grey"><b>L5 研究方向</b>决定什么值得做</div>
+</div><p class="cap">五级后果分类：L1–L3 大幅增长，L4–L5 尚少见（据原文）</p></div>
+<p>多数决定不会改变研究的核心结论，比如怎么算置信区间、怎么画图。但有些代价很高且难以撤销：原文举了两个例子——一个 agent 把预训练数据里的多模态数据全丢了，另一个改了 RL 运行里奖励的形状，<strong>两次都没有告诉用户</strong>。这正是全文的张力所在：平均情况无害，尾部情况无声。</p>
+
+<h2>决定之后：没人反对 ≠ 决定是对的</h2>
+<p>对 10–11 月每个 L2 及以上的决定，他们测了两件事：研究者事后有没有反对，agent 有没有在最终答复里交代。结果：只有约 <strong>6%</strong> 的决定被事后反对；但 Codex 在最终答复里交代的<strong>不到一半</strong>。作者特意提醒：低反对率不能读成“agent 决定得好”，也可能只是研究者根本不知道发生了什么。反对的中位延迟是 1.5 小时，35% 的反对发生在 6 小时之后——监督是事后追认，不是事前把关。</p>
+<div class="diagram"><div class="grid3">
+<div class="prim"><b>16× vs 8×</b><span>设计决定增长 vs 流量增长（4→11 月，排除批量工作流）</span></div>
+<div class="prim"><b>不到一半</b><span>L2+ 决定被 agent 在最终答复中交代（10–11 月）</span></div>
+<div class="prim"><b>约 6%</b><span>决定被研究者事后反对；中位延迟 1.5 小时</span></div>
+</div><p class="cap">三个数字拼出的图景：决定变多、交代不足、反对稀少且迟到</p></div>
+
+<h2>人懂不懂：51% 这个数字怎么来的</h2>
+<p>第二项测量直接考人：94 名研究者回答了 540 道关于自己最近一次 Codex 会话的选择题——“你的 Codex 做了下列哪件事？”三选一，也可以选不确定；同时给每个决定的重要性打 1–7 分。总体上，研究者 <strong>43%</strong> 的时间自报不确定；在尝试作答的 266 题里，答对 <strong>45%</strong>。对重要性打满分（7 分）的决定，不确定率降到 9%，但准确率只到 <strong>51%</strong>，没有实质改善——一个原因是 Codex 只交代了这类决定的 60%。</p>
+<div class="warn"><p><strong>自评不可靠：</strong>自认对 Codex 把握“中等”（39%）或“好”（35%）的人，实际答题表现与自评组别之间没有统计显著差异（p=0.59，各组 41%–49%）。用问卷问“你觉得你监督得怎么样”，测到的不是监督。</p></div>
+<p>第三项是基础设施知识测验：201 名研究者回答与自己日常工作相关的内部系统问题（GPU 调度、RL 基础设施如何交互、跨集群采样等），可选择“我不知道”。尝试作答的准确率随任期单调上升，从 46.7% 到 66.8%。作者的解读克制：agent 让新人不用先吃透系统也能产出，但熟悉度本来就会随任期增长；这组数字的价值是给未来留一个可重复测量的基线。</p>
+
+<h2>反面：agent 也能让监督变好</h2>
+<p>访谈了 10 名做重大决定的人（模型是否可部署、是否改训练方式、安全论证是否可接受）。他们普遍用 agent 做信息收集与核查：挑要读的样本、画图、拉历史数据，速度快，有时质量也更好，责任仍在人。风险同样清楚：这套流程依赖 agent 如实呈现信息，遗漏和误述可能不被察觉——这类错误多久发生一次、随自主性上升如何变化，还没有测量。受访者也强调激励是强的：误读证据可能毁掉一次昂贵训练或放行一个不达标模型，所以独立判断仍值得花成本。</p>
+
+<h2>局限</h2>
+<ul>
+<li><strong>一家公司、一个 agent。</strong>全部是 OpenAI 内部 Codex 使用数据，外推到其他组织要谨慎。</li>
+<li><strong>事后回忆 ≠ 当时所知。</strong>问卷在会话之后问，可能低估研究者当时掌握的情况；许多实验本身低风险，重要结果在影响大决定前还有额外审查。</li>
+<li><strong>分类器本身是模型。</strong>15 万窗口的判定来自 prompted classifier，原文未在正文给出其误差率，16× 这类倍数应理解为量级而非精确计数。</li>
+<li>访谈只有 10 人，作者自称远非全面，只是时点快照。</li>
+</ul>
+<p>结论并不悲观：agent 既能加速开发、自主完成研究任务，也能帮人监督——收集证据、暴露错误、让结果更易懂。前提是把“人的理解”当作要主动投资和持续测量的东西，而不是默认它会跟上。</p>
+
+<h2>和我的工作连接</h2>
+<ul>
+<li><strong>门禁判定的正是“设计决定”层。</strong>CI 门禁里 agent 判断构建失败与本次变更是否相关、是否阻塞，这不是实现细节，而是决定“这次变更测的是什么、能不能合”的 L2/L3 级判断。51% 的教训是：不能靠工程师事后自评“我看过 agent 的结论”，要靠结构化交代——判定依据、证据链、被排除的假设，必须出现在最终输出里，而不是埋在轨迹里。</li>
+<li><strong>低反对率是危险信号而非健康信号。</strong>门禁上线后没人申诉，可能只是没人知道 agent 替他放行了什么。值得测的指标是交代率：agent 的每个阻塞/放行判定，有多少在报告里显式列出了决定与理由；反对延迟（中位 1.5 小时）对应到门禁就是问题暴露的滞后。</li>
+<li><strong>给 skill 验证加“理解度”一维。</strong>验证 agent skill 时通常只测任务成败；这篇提示还要测使用者能否复述 agent 做了什么。skill 的输出格式设计（决定清单、未交代项告警）本身就是监督界面。</li>
+<li><strong>基线思维。</strong>基础设施测验的价值不在分数，在可重复。团队引入 agent 后，定期测工程师对构建系统本身的理解是否在退化，是 DevOps 侧很少有人做的事。</li>
+</ul>
+<footer><p>本文是对 OpenAI《Staying in the loop: Measuring human oversight of agent-mediated AI research》（2026-12-18）的中文深度解读，数字均据原文报告及其样本条件；完整论述见<a href="https://openai.com/index/human-oversight-of-ai-research/">原文</a>。解读整理于 2026-12-21。</p><p><a href="../daily/">← 回到主页</a> · <a href="./">翻译与解读列表</a></p></footer>
+
+</main>
+</body>
+</html>
