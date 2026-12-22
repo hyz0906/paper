@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人退到哪一层：Claude Code 负责人谈 100% AI 写代码之后 · Lex Fridman #507 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>我们如何 containment Claude</h1>
+<p class="sub">Anthropic《How we contain Claude across products》深度解读 · 原文发表于 2026-05-25，2026-11-13 更新 · <a href="https://www.anthropic.com/research/how-we-contain-claude">原文链接</a></p>
+
+<div class="note"><p><strong>一句话：</strong>agent 的权限越大，工程问题就越不是“怎么让它别犯错”，而是“怎么给爆炸半径封顶”。盯人审批会失效（用户批准了约 93% 的权限弹窗），真正扛事的是 containment——不监督 agent <em>做了什么</em>，而是监督它<em>能做什么</em>。</p></div>
+
+<h2>核心问题：爆炸半径</h2>
+<p>一年前，Anthropic 会毫不犹豫地拒绝给 Claude 足以搞垮一个内部服务的权限；今天这种权限已经是日常，开发者也因此更高效。部署风险由两部分组成：<strong>出事的概率</strong>和<strong>出事的损失</strong>。模型训练和防护一直在压低前者；但后者——理论上的爆炸半径——随着能力和权限扩张只增不减。</p>
+<p>与此同时，不部署的成本也越来越大：agent 已经能做以前需要一个人甚至一个团队的工作。所以问题不是要不要给权限，而是<strong>怎么给爆炸半径封顶</strong>。当爆炸半径能被环境控制住时，高价值能力才值得上线；反过来，某个模型正是因为爆炸半径被判定过高而没有发布。</p>
+<body>
+<main>
+<h1>人退到哪一层：Claude Code 负责人谈 100% AI 写代码之后</h1>
+<p class="sub">Lex Fridman Podcast #507《Future of Programming, AI, Anthropic, Claude &amp; Claude Code》深度解读 · 嘉宾 Boris Cherny（Claude Code 负责人）、Katelyn Lesse（Claude Platform Engineering 负责人）· 发布于 2026-12-20 · <a href="https://lexfridman.com/author/lex-fridman/">官方文字稿</a> · <a href="https://www.youtube.com/watch?v=Ghu6Od2nCuA">YouTube 视频</a></p>
+
+<div class="note"><p><strong>一句话：</strong>这期不是在讲模型多强，是在讲“人退到哪一层”——写代码、读代码、做计划，三层都退完了，剩下的是定目标和建验证系统。Claude Code 的代码 100% 由 AI 写已经约一年，工程判断力主要坐在 harness 里，而 harness 本身在持续缩小。</p></div>
+
+<h2>1. 100% AI 写代码，已经约一年</h2>
+<p>Lex 问：10 月时说 Claude 写了约 90% 的 Claude Code 代码，现在呢？Boris 的回答是其实 100% 已经约一年了，之前那 10% 是他们在努力归因、想把数字说准。转折点是 2025 年底的 Opus 4.5：他发现自己一个月没打开 IDE。他自称是团队里最晚放手的人——之前 Claude 写 90%，他进 IDE 手调最后 10%，因为在意代码的“美”，脑子里有个想法、想让它体现在代码里。后来发现 Claude 写的和他写的一样好，就放手了；到今年 2 月左右，Claude 写的普遍比他写得还好。</p>
+<p>他以为自己会怀念手写代码，结果没有。原因是瓶颈换了：以前瓶颈是打字速度（他至今两指打字），现在瓶颈是能想出多少点子。他把编程放进一条抽象阶梯里看：机械开关、打孔卡（他祖父在苏联就是打孔卡程序员）、软件、高级语言、agent——每一级都有人抱怨手艺丢失，每一级都扩大了能建的东西。</p>
+<p>他的日常工作形态：约 90% 的编码在 Claude Code Projects 里、语音驱动；剩下约 10% 在 Slack 里 @ 一个 Claude。他不再做详细架构规划、不用形式化设计模式，给的是结果而不是步骤。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node grey"><b>写代码</b>已退：100% AI 写，约一年</div>
+    <div class="arrow">→</div>
+    <div class="node grey"><b>读代码</b>已退：约半年不读，靠自动检查</div>
+    <div class="arrow">→</div>
+    <div class="node grey"><b>做计划</b>已退：给结果，不给步骤</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>人还剩什么</b>定目标 + 建验证系统</div>
+  </div>
+  <p class="cap">人退场的三层，与剩下的两件事</p>
+</div>
+
+<h2>2. Bitter Lesson 被当作删除纪律</h2>
+<p>团队工位旁裱着 Sutton 的《苦涩的教训》（The Bitter Lesson）。在这期里它不是口号，是一个持续执行的删除动作：模型每变强一档，就删一轮自己的脚手架。Opus 5 发布时，他们删掉了约 80% 的系统提示词；Opus 5.5 又删了 20%–50%（Boris 在访谈中给出的数字）。</p>
+<p>Boris 的终极目标甚至是把 Claude Code 整个 unship，只剩 API 上一层薄 harness。他坦承这个预测已经错过一次：他原以为上线六个月就能删掉。判断力现在主要坐在 harness 里、而不是模型里；但 harness 的正确方向是变薄，不是变厚——为旧模型写的指令、工具、护栏，在新模型上大多变成束缚。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>模型升一档</b>Opus 5 / 5.5</div>
+    <div class="arrow">→</div>
+    <div class="node warnb"><b>删脚手架</b>系统提示词 −80%，再 −20%~50%</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>harness 变薄</b>终点：unship，只剩 API + 薄层</div>
+  </div>
+  <p class="cap">苦涩的教训的操作形态：每次升级，先删自己的东西</p>
+</div>
+
+<h2>3. 信任不靠人读代码，靠系统级检查</h2>
+<p>最反直觉的一组数字：Anthropic 内部代码量今年涨了约 10 倍，线上事故反而大幅下降（Boris 原话，内部口径，未经外部审计）。机制不是人审得更仔细，而是部署时有内置缺陷检测系统，把新代码和历史上每一次真实故障、过去漏洞交叉比对。Boris 约半年前就不再读代码了，因为自动检查读得比他好。</p>
+<p>这条和“100% AI 写”要连起来读：放手写代码的前提，是验证系统先于放手建成。顺序反了，就是把事故率交给运气。</p>
+
+<h2>4. 多 agent：收益来自 token 与上下文隔离</h2>
+<p>谈到多 agent 拓扑，Boris 的拆解很去魅：更多 agent 帮忙，主要因为更多 token（更多计算）和各自独立的上下文窗口，而不是某种编排魔法。拓扑设计当然有讲究，但收益的大头是算力与隔离。</p>
+<p>还有个语言选型的信号：约一年前他让 Claude 把 Rust 依赖重写成 TypeScript，再优化到比原版快——模糊文件搜索路径比 Rust 版快 80%–90%（访谈中给出的数字）。当模型写某种语言明显更顺手、且能自己做性能优化时，“运行时性能”在选型里的权重会被“模型写得好不好”挤压。</p>
+
+<h2>5. 招聘已经变了</h2>
+<p>Lesse 说 Anthropic 已经取消传统编码面试，改为测候选人怎么和模型一起解决问题：修一个现有系统的问题，或从零建一个有野心的东西，并解释为什么成立。两人的背景正好对照：Lesse 是 CS 科班，学过汇编和操作系统，她说这些基础让你能想得更大；Boris 学经济、中途辍学创业。结论一致：别忽视工具，在意结果而不是代码本身。</p>
+
+<div class="warn"><p><strong>读这期时要留的折扣：</strong>嘉宾是 Anthropic 自己的负责人，数字（100%、10 倍代码量、事故下降、删 80% 提示词）都是内部口径、未经外部审计；Claude Code 是产品代码、不是分布式系统——Boris 自己也承认平台层（Lesse 的团队）复杂得多、自动化程度低得多。把这套打法搬到 CI 门禁、内核、分布式系统时，放手的速度要按验证系统的强度来定，不能按产品代码的速度来定。</p></div>
+
+<h2>和我的工作连接</h2>
+<p>这期几乎是我 2026-12-22 刚定的“探索者与 Agent 接棒运营”原则的外部印证：Boris 的工作形态就是 0 到 1 定目标、agent 做 1 到 N、他保留低频判断；区别只在接棒者是他自己造的系统。对 CI 门禁与 agent skill 验证，可迁移的动作有三条：</p>
+<ul>
+<li><strong>每次模型升级，主动删一轮自己的脚手架。</strong>提示词、skill、护栏规则都按“为旧模型写的”假设审查一遍，删不掉的才留。删除要有验证兜底：删之前先有能测出退化的 eval。</li>
+<li><strong>门禁的下一步是历史故障回归集。</strong>不只判当次变更与失败的关联性，而是把历史上每一次真实故障变成常驻检查，让新代码先过全部历史再上线——这是“事故下降”那组数字背后的机制形状。</li>
+<li><strong>价值锚点从“写得好”移到“选得准 + 验证得住”。</strong>定目标、定验收标准、建验证系统，是人退完三层之后剩下的工作；这也是公众号前三篇（证明 agent 写的代码是对的、门禁三坑、存档点）在论证的同一件事。</li>
+</ul>
+<p>探索者负责 0 到 1 和关键判断，agent 接棒 1 到 N，自动化管节奏，人只保留低频批准闸门——Boris 在产品代码上已经跑通了这个形态；我要做的是在门禁与验证这条线上，把它跑成自己的版本。</p>
+
+<footer><a href="index.html">← 回到翻译与解读列表</a> · <a href="../daily/">主页</a> · 解读日期 2026-12-22，引用原文不超过 50 字，数字均注明归属。</footer>
+</main>
+</body>
+</html>
