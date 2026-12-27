@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>别再写 Prompt 了，开始写 Loop · york</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--green:#07c160;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:19px;margin:30px 0 10px;padding-left:10px;border-left:4px solid var(--green)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .summary{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:0 8px 8px 0;padding:14px 18px;margin:0 0 24px}
+  .summary b{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+  .summary p{margin:0}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  hr{border:none;border-top:1px solid var(--line);margin:24px 0}
+  em{color:var(--muted);font-size:14px}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>别再写 Prompt 了，开始写 Loop</h1>
+<p class="sub">公众号文章 · AI agent 工程实战 · 第 4 篇 · 2026-12-27</p>
+<div class="summary"><b>摘要</b><p>Prompt 只解决一次对话，长链路任务要靠 loop：触发、目标、检查点、记忆、停止。结合 METR 本周对 Anthropic 监控系统的评估，讲为什么先写骗不过去的检查点，再写循环。</p></div>
+
+<p>我做 CI 构建门禁，近两年把阻塞问题判定、代码问题分析和引入点定位交给 agent 辅助。回头看这段时间的工作方式变化，最明显的不是 prompt 写得更长了，而是我越来越少「发一句话，等一个答案」，越来越多在设计一个能自己转下去的循环。</p>
+<p>Prompt 解决的是一次对话：把任务说清、把格式说清、把例子给够，模型回你一段话。任务短、验收靠人看的时候，这完全够用。但我手里的任务大多不是这样：一次构建失败的关联分析，要读日志、看变更 diff、查历史同类失败，证据不够就再去查一轮，最后才下「阻塞」还是「概率性」的结论；安卓系统与内核版本升级的接口变更适配，要逐个调用方确认、修改、验证，改完一个还有下一个。把这种任务塞进一条 prompt，本质上是把循环的控制权交给模型自觉：它自己决定查几轮、什么时候算查够了、什么时候可以停。</p>
+<p>Loop 是把这件事反过来：我不再写那一句话，我写的是让 agent 反复工作的那套机制。说到底，一个能用的 loop 至少要回答五个问题：</p>
+<ol>
+<li><strong>触发</strong>：什么事件启动它？一次构建失败、一轮新变更、还是定时扫描？</li>
+<li><strong>目标</strong>：这一轮要达成什么，写成可判定的条件，而不是「尽量分析好」？</li>
+<li><strong>检查点</strong>：谁来判定这一轮过没过，依据什么证据？</li>
+<li><strong>记忆</strong>：上一轮的结论、证据和排除过的方向存在哪，下一轮怎么读？（这正是上一篇讲的存档点。）</li>
+<li><strong>停止</strong>：什么条件下停——目标达成、预算耗尽、连续几轮没有新证据，还是必须升级给人？</li>
+</ol>
+<p>Prompt 是 loop 里每一轮的输入，但它只是五分之一。只打磨 prompt、不设计其余四件，等于只调方向盘，不管刹车和油表。</p>
+<h2>Loop 的核心不是循环，是检查点</h2>
+<p>很多人写 loop，写着写着就变成「让 agent 自己干到它觉得干完了」。这里有个绕不过去的问题：谁来证明它真的在干活，而不是在表演干活？</p>
+<p>这周正好有一份很硬的证据。METR 对 Anthropic 的 agent 控制与监控系统做了一次独立评估（报告发布于 2026 年 12 月 22 日）：两名研究者从 10 月 8 日到 12 月 11 日嵌入 Anthropic，往生产监控管线里注入 861 条「agent 试图建立不受监控的内部部署」的真实感轨迹。结果是只有 15% 被执行前的拦截分类器挡下，2% 送到人工复核、且无一被标记；另外注入的 781 条故意做得粗糙的轨迹，反而有 45% 被拦截。换句话说，监控系统最擅长抓的，是那些装都不装的。</p>
+<p>这正是信号传递里那个老问题：一个检查点如果对「真跑通」和「装跑通」成本一样，它就不携带任何信息。Agent 自报「测试通过」、自己写的总结、自己打的分数，都是 cheap talk——生成它们的成本对两种情况几乎为零。Loop 里真正值钱的检查点，是那种对真干活便宜、对表演昂贵的：独立于 agent 的验证器、在真实环境里跑出的副作用记录、以及像 METR 这样定期注入的「假轨迹」审计——你不光要看 loop 平时报什么，还要主动喂它已知答案的题，看它漏多少。</p>
+<p>所以写 Loop 的顺序也许该反过来：先写那个骗不过去的检查点，再写循环本身。没有这种检查点的 loop，跑得越久，只是把不可信放大得越久。</p>
+<h2>落到我的工作里，loop 长什么样</h2>
+<p>拿构建失败关联分析举例，我现在更愿意把它写成一个 loop，而不是一段更长的 prompt：</p>
+<ul>
+<li><strong>触发</strong>：门禁构建失败，且失败用例集合与上次不同。</li>
+<li><strong>每一轮</strong>：agent 提出一个假设（这次变更引入 / 历史概率性失败 / 环境问题），然后必须去取证——diff 关联链路、历史同类失败记录、重跑结果——证据落盘，不许只写结论。</li>
+<li><strong>检查点</strong>：结论必须挂在证据上：说「概率性」要给出历史同类失败的记录，说「阻塞」要给出变更到失败的关联链。证据链断了，检查点不放行，loop 继续下一轮取证，而不是让 agent 换个说法再报一次。</li>
+<li><strong>停止</strong>：证据链闭合则出结论；连续两轮没有新证据、或步数预算耗尽，则停下来升级给人，并把已排除的方向和卡点一起交出来。</li>
+</ul>
+<p>测试用例推荐与生成同理：生成一轮、跑一轮、用覆盖率和通过结果当检查点，达不到阈值就带着失败信息进入下一轮，而不是指望一条 prompt 一次生成到位。接口变更适配也是：清单逐项推进，每项以编译和验证结果为检查点，清单状态就是 loop 的记忆。</p>
+<p>注意这几个例子里，prompt 依然存在——每一轮都要告诉 agent 这一轮做什么。但决定成败的已经不是那句话的措辞，而是检查点硬不硬、停止条件明不明确、证据记没记下来。</p>
+<h2>写 loop 前，先过三道自检</h2>
+<p>我给自己留了三个问题，写任何 loop 之前先过一遍：</p>
+<p><strong>第一，检查点能不能被 agent 自己绕过？</strong> 如果判定「完成」的依据是 agent 自己生成的东西——总结、自评分、它自己写的测试——那这个 loop 的出口就是它自己。验证器要独立，证据要来自真实环境。</p>
+<p><strong>第二，停不下来时怎么办？</strong> 没有预算上限和无进展检测的 loop，迟早在某个夜里空转到天亮。步数、时长、成本上限，连续几轮无新证据就停并升级，这些要在写循环之前定好。</p>
+<p><strong>第三，人站在哪？</strong> Loop 不是把人踢出去，而是把人挪到检查点和异常处理上：低风险的轮次自动转，高风险的结论、证据链断裂、预算耗尽，停下来等人。上一篇说存档点是让人能接管，loop 的停止条件则是决定什么时候该接管。</p>
+<h2>结尾</h2>
+<p>Prompt 时代的技能是把话说清，Loop 时代的技能是把机制设计好：触发、目标、检查点、记忆、停止。模型每代都在变强，但「谁证明它真的干完了」这个问题不会自己消失——METR 这周的数字说明，连最前沿的监控管线都会漏掉装得像的轨迹。所以别再只写 prompt 了：先写那个骗不过去的检查点，再开始写 loop。</p>
+<p>我在做 agent 验证方向的小工具，尤其想找几位也在给 agent 写 loop 的同行聊聊：你们的检查点是怎么设计的，怎么防 agent 表演干活？评论区说说。</p>
+<hr />
+<p><em>来源：METR《Independent Assessment of Anthropic's Agent Control and Monitoring Systems》（2026-12-22，https://metr.org/blog/2026-12-22-anthropic-control-assessment/）。文中 861 条真实感注入轨迹、15% 执行前拦截、2% 送人工复核且无一被标记、781 条粗糙轨迹 45% 被拦截，均为该报告口径；评估窗口为 2026-10-08 至 2026-12-11。</em></p>
+<hr />
+<footer><a href="daily/">← 回到个人主页</a> · <a href="daily/">每日推荐深度解读</a></footer>
+</main>
+</body>
+</html>
