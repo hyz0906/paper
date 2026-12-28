@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人变成 agent 的经理：AI 如何改变 AI 研究 · Anthropic 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>人变成 agent 的经理：AI 如何改变 AI 研究</h1>
+<p class="sub">Anthropic《How AI is changing AI research》深度解读 · 作者 Jun Shern Chan、Francesco Mosconi（Charles Yang 指导）· 原文发表于 2026-12-21 · <a href="https://www.anthropic.com/research/ai-changing-ai-research">原文链接</a></p>
+
+<div class="note"><p><strong>一句话：</strong>Anthropic 用自己的内部数据量了一件事——到 11 月底，约一半 AI 研发工作已进入「人给高层方向、agent 干完、人审批」的 AL4，但没有一条工作线完全自主（AL5）；自动化先吃掉目标清晰的工作，人被推向目标模糊的那部分，以及决定「什么能上生产」的最后一道闸。</p></div>
+
+<h2>他们怎么测：两套尺子</h2>
+<p>这篇的价值一半在数字，一半在测量方法。Anthropic 用了两套互补的尺子：</p>
+<ul>
+<li><strong>R&amp;D Automation Index</strong>：把 AI 研发拆成 542 条工作线（workstream），按 Epoch AI 定义的六级自动化标尺 AL0（无 AI 参与）到 AL5（全自动）逐条评级。关键在 AL4 与 AL5 的分界：AL4 是 agent 端到端完成大部分工作、人监督纠偏并批准产出；AL5 才是几乎无人参与。</li>
+<li><strong>Work traces（工作痕迹）新数据集</strong>：每周抽样约 200 名员工，把他们的工作归成 5,597 条工作线，在 1、4、7、10 月四个时点评级，并逐个追踪单个「工作单元」（如修一个坏掉的评测）的全过程，记录 agent 做了什么、人哪一步介入。数据收集与评级本身由 Claude agent 和分类器完成。</li>
+</ul>
+<div class="warn"><p><strong>先说清样本条件：</strong>新数据集的标签未经人工标注者校准，Anthropic 明说数字是近似估计；私密频道不在覆盖内；对人的工作分析大多截止到 10 月；花费按 API 标价而非内部成本计。作者也明确说这套指标不是推荐的报告标准——读数字时看方向和量级，别当精确审计。</p></div>
+
+<h2>花费涨 100 倍，但越往后越漏斗</h2>
+<p>Research、Safety、Inference 三个团队的中位研究者，agent 花费（28 天滚动平均、API 标价）从 1 月到 11 月涨了约 100 倍；换定价假设，区间是 60 到 350 倍。重度用户涨得更快：90 分位研究者 11 月底的花费是中位数的 11 倍，上半年这个倍数只有 4–5 倍。</p>
+<p>但活动量是漏斗形收窄的。1 月到 10 月：中位花费约 100 倍 → 每贡献者代码行数约 30 倍 → 每人完成的工作约 9 倍。系统遥测的另一组数：11 月每贡献者代码变更行数约为 2021–2024 年均值的 150 倍；核心训练团队每人每周发起的训练运行约为 2025 年均值的 6 倍（90 分位近 30 倍）。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node warnb"><b>花费 ~100×</b>中位研究者 agent 花费（1→10 月）</div>
+    <div class="arrow">→</div>
+    <div class="node"><b>代码 ~30×</b>每贡献者代码行数</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>完成工作 ~9×</b>每人真正被采用的产出</div>
+  </div>
+  <p class="cap">漏斗：加速一段流程，瓶颈就搬到下一段（原文 Figure 语境，1–10 月）</p>
+</div>
+
+<p>作者的解释很工程化：代码只是研究的投入之一，写得快不等于研究快；而且「完成工作」的计数口径很严——做完、被采用、且有人提出/参与/批准才算，agent 自行开工又没人用的不计。两套方法交叉验证（工作痕迹 vs 系统日志）量级对得上：软件约 11 倍 vs 合并代码变更每作者约 16 倍，模型实验约 8 倍 vs 每研究者训练运行约 4 倍。精确倍数不确定，「数倍增长」是稳的。</p>
+
+<h2>自动化按任务类型分化：分析 78%，决定 14%</h2>
+<p>按 Epoch AI 的任务分类（62 种任务、六类），10 月 AL4 及以上的占比：</p>
+<table>
+<tr><th>任务类型</th><th>AL4+ 占比（10 月）</th><th>例子</th></tr>
+<tr><td>分析 Analyze</td><td>78%</td><td>解读实验结果</td></tr>
+<tr><td>构建 Build</td><td>74%</td><td>写代码</td></tr>
+<tr><td>沟通 Communicate</td><td>70%</td><td>写状态更新</td></tr>
+<tr><td>运行 Run</td><td>64%</td><td>发起训练运行</td></tr>
+<tr><td>设计 Design</td><td>32%</td><td>设计方案</td></tr>
+<tr><td>决定 Decide</td><td>14%</td><td>选下一步做什么</td></tr>
+</table>
+<p>整体上，AL4 占比从 2 月的不足 1%、8 月的 26%，涨到 11 月底的约一半。编码是最直观的例子：5 月 Claude 写了 80% 以上合并代码、但多是逐轮协作（AL3）；现在多数代码由内部 agent 写、人同时指挥好几个 agent（AL4），合并变更几乎全部由 agent 署名。单个任务可以到 AL5——多是监控运行、修常见失败、发状态帖这类例行步骤——但没有任何一条工作线以全自动为常态。</p>
+<p>想法生成是最慢的一块：「提出核心想法」任务只有 23% 在 AL4 以上，绝大多数研究突破的核心洞见仍来自人；同时作者也记录到 Claude 开始能自主找到好想法，只是仍需人评审、打磨、并入生产。两个具体案例：内部模型不到一天加速了一个已被高度优化的 kernel；一位研究者让 Claude 三周生成大批 RL 环境候选，人工评审后约 2% 被选入生产训练。作者提醒：按人的时间加权会低估这类「少数领域的大跃升」。</p>
+
+<h2>六种配料：agent 有了任务范围，没有上生产权</h2>
+<p>这是全篇对工程最有用的一节。一个工作单元要全自主完成，agent 需要六种配料：<strong>主动性</strong>（自己发现要做的事）、<strong>任务范围 remit</strong>（被允许接手）、<strong>访问权</strong>、<strong>上下文</strong>、<strong>能力</strong>、<strong>权威</strong>（发布/上生产的决定权）。逐个单元追踪、看人是否在某一步补位，结果（10 月，agent 无需人补位的工作线占比）：</p>
+
+<div class="diagram">
+  <div class="grid3">
+    <div class="prim"><b>remit 96%</b><span>1 月约 10% → 10 月 96%，涨幅最大</span></div>
+    <div class="prim"><b>访问权 66%</b><span>1 月近乎 0</span></div>
+    <div class="prim"><b>能力 42%</b><span>仍是真实约束</span></div>
+    <div class="prim"><b>上下文 29%</b><span>未写下来的背景最难补</span></div>
+    <div class="prim"><b>主动性 26%</b><span>自己发现工作，涨得最慢之一</span></div>
+    <div class="prim"><b>权威 19%</b><span>决定什么能上生产，人还握着</span></div>
+  </div>
+  <p class="cap">六种配料（10 月）：放手的是执行范围，没放的是起点与终点</p>
+</div>
+
+<p>读法：能力缺口是模型限制，访问权与权威的缺口则多是<strong>组织的选择</strong>——不是 agent 做不到，是人不给。10 月约 14% 的工作单元全程无人介入，但多是低风险的（如发状态报告）；既全自主又高风险（影响生产系统或训练运行）的只占全部单元的 0.4%。作者还在探索 AL4 与 AL5 之间的细分级，标记「agent 能独立干活、但人决定做什么和发什么」这个状态——这正是大多数团队现在实际所处的位置。</p>
+
+<h2>清晰 vs 模糊：人被推向目标不明确的工作</h2>
+<p>把工作线按目标清晰度排序（由 Claude 两两比较多轮得出排名）：10 月最清晰的五分之一有 78% 在 AL4 以上，最模糊的五分之一只有 14%。与此同时，人的时间在迁移：最清晰那档占员工时间的份额从 24% 降到 13%，最模糊那档从 19% 升到 25%（且全部发生在 7 月之后）。</p>
+<p>作者给了两种不互斥的解释：人有意保留对目标的控制；以及模糊工作恰好是模型还做不好的。注意模糊工作的自动化也在上升，这条分界不是静态的。</p>
+
+<h2>风险缓解更慢，人力却在往那儿搬</h2>
+<p>把员工时间按目的分成模型开发（核心训练、agent harness、研究工具、训练基础设施）与风险缓解（安全研究与评测、agent 监控与 containment、滥用防护、安全、 societal preparedness）两组：</p>
+<ul>
+<li>10 月 AL4+ 占比：模型开发 58%，风险缓解 37%。但控制模糊程度后差距大部分消失——风险缓解慢，主要是因为它更模糊；有些安全工作也是有意保留人。</li>
+<li>1 月到 10 月人力：风险缓解时间近三倍（+191%），模型开发只 +37%。其中安全与 agent 监控/containment 各约四倍，模型安全研究与评测约两倍。这些数字还不含此后把 100 多人转去安全与安保的决定。</li>
+</ul>
+<p>结论部分作者把话挑明：这是他们主动放慢自家模型开发（推迟下一次大预训练、优先模型权重安全与对齐、给新前沿模型设能力研究的试用期）的原因之一，并支持对前沿实验室的监管，包括递归自我改进的速度限制。技术上最值得记的一句：人不可能逐行读 agent 的代码来监督，他们在投入<strong>形式化验证</strong>——人审一份简短规格，AI 写代码并附机器可检的证明。</p>
+
+<h2>局限</h2>
+<ul>
+<li>自报数据、单家公司：Anthropic 量自己，口径由自己定；作者呼吁其他实验室也公开、并承认需要共同方法与独立核查。</li>
+<li>标签由 Claude 产生、未经人工校准；私密频道缺失；工作痕迹可能因「留痕变多」而高估增长。</li>
+<li>按人的时间加权，不按对 AI 进展的贡献加权；活动量增长不等于能力增速，作者明说不确定这到底把前沿推进快了多少。</li>
+<li>人的工作数据截止 10 月，之后的安全人力转移只部分反映。</li>
+</ul>
+
+<h2>和我的工作连接</h2>
+<p>这篇几乎是给你那套 CI 构建门禁与 agent skill 验证的外部坐标系：</p>
+<ul>
+<li><strong>「权威 19%」就是门禁的位置。</strong>Anthropic 放手了 remit（96%）和大半访问权，但上生产决定权只放了 19%。对应到构建门禁：agent 可以分析、定位引入点、给阻塞判定，但「能不能合、能不能发」的权威要留在确定性检查与人手里——这正是你公众号第 4 篇「骗不过去的检查点」的组织版证据。</li>
+<li><strong>六种配料可直接当 skill 验证的检查表。</strong>一个 skill 上线前逐项问：它有主动性吗（谁触发）、remit 边界在哪、访问权给了多少、上下文靠什么补（未写下来的背景是 29% 的短板）、能力在哪类输入上失效、权威到哪一步为止。AL4/AL5 之间那档「能干活但不决定发什么」，就是 skill 应该被设计停住的位置。</li>
+<li><strong>漏斗提醒门禁的度量别只数活动量。</strong>花费 100 倍、代码 30 倍、完成工作 9 倍——如果你的门禁只统计 agent 判了多少次、省了多少次重跑，就会高估价值；要学他们的「完成」口径：判定被采用、且事后证明是对的（阻塞判定与真实引入点的吻合），才算数。</li>
+<li><strong>模糊工作是人的新工位。</strong>分析与构建先被自动化（78%/74%），决定与设计最慢（14%/32%）。你做阻塞性判定时最难的那部分——这个失败到底算不算阻塞、概率性失败容忍到什么程度——正是模糊档；工具应该把清晰部分（关联分析、证据收集）做满，把模糊判断的界面做给人，而不是试图让 agent 一并决定。</li>
+<li><strong>形式化验证的方向感。</strong>人审规格、机器检证明，和你「标准先行、确定性验证器」的路线同构；区别只是他们把规格写给代码，你把规格写给门禁与 skill。</li>
+</ul>
+
+<footer>深度解读，非逐字翻译；数字与样本条件均按原文标注。原文：<a href="https://www.anthropic.com/research/ai-changing-ai-research">How AI is changing AI research</a>（Anthropic，2026-12-21）· <a href="index.html">回到列表</a></footer>
+</main>
+</body>
+</html>

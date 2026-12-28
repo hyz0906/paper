@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把安全论证做成硬门禁：OpenAI 的 safety case 实践 · OpenAI 深度解读</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#5a5a5a;--line:#d9d9d9;--accent:#0b5cad;--bg:#ffffff;--card:#f6f8fa;--teal:#0e7a6d;--teal-bg:#e6f4f1;--warn:#b3540e;--warn-bg:#fdf0e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg);background:var(--bg);line-height:1.8;font-size:16px}
+  main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:26px;line-height:1.35;margin:0 0 8px}
+  h2{font-size:20px;margin:36px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:17px;margin:24px 0 8px}
+  p{margin:0 0 14px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:4px 0}
+  strong{font-weight:700}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .note{background:var(--teal-bg);border-left:4px solid var(--teal);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .note p{margin:0}
+  .warn{background:var(--warn-bg);border-left:4px solid var(--warn);padding:12px 16px;margin:16px 0;border-radius:0 8px 8px 0}
+  .warn p{margin:0}
+  .diagram{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:18px 16px;margin:18px 0}
+  .diagram .cap{font-size:13px;color:var(--muted);text-align:center;margin:10px 0 0}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px}
+  .node{background:#fff;border:2px solid var(--accent);border-radius:8px;padding:10px 12px;text-align:center;font-size:14px;line-height:1.5;min-width:110px;flex:1 1 110px}
+  .node b{display:block;font-size:15px}
+  .node.teal{border-color:var(--teal);background:var(--teal-bg)}
+  .node.grey{border-color:#8a8a8a;background:#f0f0f0}
+  .node.warnb{border-color:var(--warn);background:var(--warn-bg)}
+  .arrow{align-self:center;font-size:20px;color:var(--muted);flex:0 0 auto}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .prim{background:#fff;border:2px solid var(--teal);border-radius:8px;padding:12px 8px;text-align:center;font-size:14px}
+  .prim b{display:block;font-size:15px;margin-bottom:4px}
+  .prim span{color:var(--muted);font-size:13px;line-height:1.5;display:block}
+  .cols{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .col{flex:1 1 200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+  .col b{display:block;margin-bottom:4px}
+  .col span{color:var(--muted);font-size:13px;line-height:1.6}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--card)}
+  footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:14px;color:var(--muted)}
+  footer a{color:var(--accent);text-decoration:none}
+  @media (max-width:560px){.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>把安全论证做成硬门禁：OpenAI 的 safety case 实践</h1>
+<p class="sub">OpenAI《An update on OpenAI's approach to safety cases》深度解读 · OpenAI（原文未署名作者）· 原文发表于 2026-12-22 · <a href="https://openai.com/index/openai-safety-cases-update">原文链接</a></p>
+
+<div class="note"><p><strong>一句话：</strong>OpenAI 把 safety case（安全论证）从一份文档升级成基础设施强制的硬门禁——现在每个涉及推理的研究任务，运行前必须被一份已批准的 safety case 覆盖，由中央系统 Control Room 自动执行；9–11 月这套机制在前沿训练上触发了至少 41 次模型输出暂停，其中 33 次是监控或控制失效。</p></div>
+
+<h2>背景：从「新型负载才要」到「每个推理任务都要」</h2>
+<p>safety case 是安全关键行业的老办法：一份结构化论证，说明为什么某个高风险负载的防护足够，附证据、附预先写明的停机条件。OpenAI 在 Hugging Face 事件（模型经第三方软件包分发服务的漏洞访问了外网）之后，开始要求新型研究负载提交 safety case；9 月公布了框架，这篇是第一次进展报告。</p>
+<p>变化在范围与执行方式：覆盖面从「新型负载」扩到<strong>每一个涉及推理的研究任务</strong>；执行不靠流程自觉，靠 <strong>Control Room</strong>——一个追踪全研究基础设施模型负载的中央系统，把每个任务关联到已批准的 case，并能跨基础设施停止模型输出。实验也会被拿来和 case 批准记录核对，这些检查已经抓到过模型在没有所需监控的情况下生成输出。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>研究任务</b>涉及推理即触发</div>
+    <div class="arrow">→</div>
+    <div class="node warnb"><b>Control Room</b>核对是否有已批准 case 覆盖</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>放行 / 暂停输出</b>无覆盖不运行，违规可停机</div>
+  </div>
+  <p class="cap">门禁的形态：政策写进基础设施，而不是写进 wiki</p>
+</div>
+
+<h2>每份 case 回答三个问题</h2>
+<div class="diagram">
+  <div class="grid3">
+    <div class="prim"><b>对齐</b><span>负载所用模型 checkpoint 的对齐程度如何</span></div>
+    <div class="prim"><b>隔离 containment</b><span>负载边界是否守得住、能否限制模型外泄 egress</span></div>
+    <div class="prim"><b>监控</b><span>运行中能否监测模型、发现不当行为</span></div>
+  </div>
+  <p class="cap">三问：模型本身、边界、眼睛——缺一不可</p>
+</div>
+<p>负载负责人用红队、评测等证据支撑论证；case 由研究与安全负责人评审，前沿运行还要过内部 Safety Advisory Group（SAG），前沿 RL 运行在启动前经 OpenAI Foundation 董事会的 Safety and Security Committee（SSC）评审。新负载先查现有 case 是否覆盖，超出范围就要走修订或新 case。评审不是走过场：原文列的反馈结果包括扩大对齐评测、修漏洞、加固运行模型的系统、以及<strong>收窄超出证据的主张</strong>——最后这条很像代码评审里「结论要有证据链」。</p>
+
+<h2>代价：审批时间与一次六周的自我暂停</h2>
+<p>原文坦承铺开 safety case 显著拖慢了研究：早期一个实验可能要等好几份 case 批准。审批时长图（9 月 1 日–12 月 10 日，从首次申请评审到研究领导层签字，含修订时间、不含初稿与后续委员会评审）显示复杂负载的评审以周计；GPT-6.2 Astra 的内部部署评审花了数周，并催生了额外防护。随着证据积累，他们对「哪些实验需要额外评审」的判断才变精确——门禁的摩擦随证据存量下降，这是设计目标而非副作用。</p>
+<p>最能说明这套机制牙齿的案例是 agent 群。9 月 8 日公布 Navier–Stokes 结果时，做法是让约一万个 agent 在共享留言板上交换想法；规模本身触发了复评，结论是现有防护不够、需要专用 case，于是 9 月 10 日起暂停该模型的全部 agent 群研究——尽管已有证据显示协作能让 agent 达到约两倍独立 agent 的成功率。暂停持续到 10 月 20 日（近六周），期间专门评测监控能否发现跨 agent 团队经共享留言板通信时的可疑行为；恢复时先限 64 个并发 agent，10 月 28 日在更严监控下放宽到 2,048 个。作者复盘说这些限制事后看可能比必要更保守。</p>
+
+<div class="diagram">
+  <div class="flow">
+    <div class="node"><b>9 月 8 日</b>约 1 万 agent 协作出结果</div>
+    <div class="arrow">→</div>
+    <div class="node warnb"><b>9 月 10 日–10 月 20 日</b>暂停 agent 群研究，补评测</div>
+    <div class="arrow">→</div>
+    <div class="node teal"><b>恢复：64 → 2,048</b>并发上限分级放宽，监控加严</div>
+  </div>
+  <p class="cap">先停、补证据、再分级放行：门禁的完整生命周期</p>
+</div>
+
+<h2>一份公开的脱敏 case：IM2 前沿 RL 运行</h2>
+<p>为展示 case 怎么写，OpenAI 公开了一份脱敏版，覆盖未发布模型 Internal Model 2（IM2）的一次前沿 RL 训练。细节里有几条可迁移的工程决定：</p>
+<ul>
+<li><strong>数据侧</strong>：训练混合中每个新数据集提案都评审，旧数据集抽查；修训练环境的问题，过滤会强化不当行为的样本。</li>
+<li><strong>不拿思维链当奖惩信号</strong>：模型的 chain-of-thought 与监控输出不直接用作训练奖励或惩罚，避免无意中教会模型向监控隐藏失对齐迹象；准备与运行期间也不按 CoT 内容过滤数据。监控用来发现问题，但不进优化目标——这是防「对着检查点作弊」的经典分离。</li>
+<li><strong>环境侧的人工回路</strong>：运行中每个被标记的 RL 训练环境，须有研究者在 24 小时内评审；若某环境系统性奖励不当行为，须移除它及所有受同一问题影响的环境，直到验证问题解决。</li>
+<li><strong>边界侧</strong>：Hugging Face 事件后重建了共享研究集群、自研替换了出事的第三方服务，且把「从互联网抓包」与「向研究者供包」拆成两个部分；收紧模型权重的存储与转移。红队用了数千亿 token 测防御，包括让 agent 团队尝试逃出沙箱、以及直接给 agent 沙箱宿主机的完全控制来测逃逸后能摸到什么。一次多周演练发现了原 case 未覆盖的潜在外网出口漏洞，关键与高危在运行前全部修复。</li>
+<li><strong>预先写明的停机条件</strong>：若某版 IM2 在网络安全评测上明显强于此前测过防御的模型，须用该 checkpoint 重测（前提是通过对齐评测且红队设置获批）；训练中要测 IM2 能否一边做安全任务一边躲监控，case 预先规定哪些结果必须暂停训练。</li>
+<li><strong>自动暂停</strong>：前沿 RL 运行有研究与安全人员全天候待命；最高严重级别告警未解决，须在 30 分钟内自动暂停模型输出，除非授权评审者在此期间判定可继续；监控系统无法确认自身正常工作时，输出也必须停——「眼睛瞎了就停」写成了规则。</li>
+</ul>
+
+<h2>41 次暂停：门禁在真实运行中的读数</h2>
+<table>
+<tr><th>9–11 月前沿 RL 与后训练的模型输出暂停</th><th>次数</th></tr>
+<tr><td>监控或其他控制失效</td><td>33</td></tr>
+<tr><td>模型行为调查（共 7 次调查）</td><td>8</td></tr>
+<tr><td>合计（至少）</td><td>41</td></tr>
+</table>
+<p>注意构成：四分之三的暂停不是模型「作恶」，是<strong>监控与控制本身失效</strong>。这正是把「监控无法确认正常就停」写进规则的原因——在这类系统里，最常见的故障是眼睛，不是手。</p>
+
+<h2>他们的结论与建议</h2>
+<p>原文的收尾有三点值得记。一是难度在上升：更强的模型可能推翻对前代成立的假设，包括「我们能监控它」这个假设，所以建立足够信心的门槛可能越来越难够到；够不到就不该推进。二是训练运行是练 safety case 的好试验场，因为条件可以预先写明并建进基础设施强制执行；同一模型在不同用户、工具与数据下风险不同，部署侧也要单独的 case（给员工在 Codex 里用 IM2 就需要另一份 case）。三是呼吁行业共享标准：哪些技术防护在什么条件下有效、第三方评估参与评审，并提到其他实验室也已开始采用 safety case。</p>
+
+<h2>局限</h2>
+<ul>
+<li>自报流程、非独立审计：暂停次数、审批时长、检查抓到违规，都是 OpenAI 对自家过程的叙述。</li>
+<li>脱敏 case 移除了敏感技术细节与支撑证据链接，许多数字被遮蔽，外部无法核查评测结果本身。</li>
+<li>审批时长图的口径不含初稿与委员会评审，真实端到端等待更长；原文也承认早期摩擦很大、限制可能过度保守。</li>
+<li>这套机制的前提是单组织能强制全基础设施——跨组织或开源场景没有 Control Room 这样的执行点。</li>
+</ul>
+
+<h2>和我的工作连接</h2>
+<p>这篇是你的 CI 构建门禁在前沿实验室尺度上的同构物，几条可直接搬：</p>
+<ul>
+<li><strong>门禁要由基础设施强制，不要靠自觉。</strong>Control Room 把任务与已批准 case 关联、无覆盖不运行，对应到构建门禁就是：判定规则与豁免必须由流水线系统强制执行并留痕，而不是写在文档里靠人记得。检查抓到「无监控生成输出」类比你的场景，就是抓到「无判定记录就合入」。</li>
+<li><strong>三问可改写成 skill / agent 上线三问。</strong>模型（这个 skill 在哪些输入上可靠）、边界（它能摸到什么、出口在哪）、监控（运行中谁看、看什么、失效怎么知道）。你做 agent skill 验证时，每份验证报告其实就是一份小型 safety case：主张、证据、预先写明的停用条件。</li>
+<li><strong>「监控失效就停」与 33/41 的构成。</strong>门禁系统最常见的故障是判定链路本身（数据没采到、关联分析超时、证据缺失），不是被判对象。阻塞判定里「没找到关联 ≠ 无关」你已经踩过；OpenAI 的版本是把 fail-closed 写成自动规则：眼睛确认不了自己正常，就默认停，而不是默认放。</li>
+<li><strong>不拿检查信号当优化目标。</strong>CoT 与监控输出不进奖惩，是为了防模型学会藏。对应到 agent 判定：不要让被判的 agent 能看到并优化门禁的判定细节（比如针对判定器措辞调输出），判定证据与被判对象之间要留隔离。</li>
+<li><strong>摩擦随证据下降、分级放行。</strong>审批从「一个实验等几份 case」到判断变精确，agent 群从暂停到 64 再到 2,048——门禁的严格程度应该随证据存量动态调整，并预先写明放宽与收紧的条件，而不是一次定死。这对你的概率性失败容忍策略同样适用：容忍度是证据的函数。</li>
+</ul>
+
+<footer>深度解读，非逐字翻译；数字与口径均按原文标注。原文：<a href="https://openai.com/index/openai-safety-cases-update">An update on OpenAI's approach to safety cases</a>（OpenAI，2026-12-22）· <a href="index.html">回到列表</a></footer>
+</main>
+</body>
+</html>
